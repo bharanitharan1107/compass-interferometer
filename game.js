@@ -69,6 +69,14 @@ const GAMEPLAY_CONFIG = {
       top: 470,
     },
   },
+  eventFeedback: {
+    durationSeconds: 1.2,
+    banner: {
+      width: 320,
+      height: 28,
+      top: 510,
+    },
+  },
   levels: [
     {
       name: "Light Storms",
@@ -137,6 +145,9 @@ const gameState = {
   stormPhase: "idle",
   stormRemainingSeconds: 0,
   nextStormAt: GAMEPLAY_CONFIG.levels[0].firstStormSeconds,
+  eventMessage: "",
+  eventType: "",
+  eventRemainingSeconds: 0,
   remainingSeconds: GAMEPLAY_CONFIG.levels[0].durationSeconds,
   phase: "intro",
   endReason: "",
@@ -266,9 +277,15 @@ function updateRipples(deltaSeconds) {
       ripple.passedSplitter = true;
       ripple.cancelled = isRippleCancelled(ripple);
       if (ripple.cancelled) {
+        gameState.eventMessage = "RIPPLE CANCELLED";
+        gameState.eventType = "cancelled";
+        gameState.eventRemainingSeconds = GAMEPLAY_CONFIG.eventFeedback.durationSeconds;
         return false;
       }
       gameState.pressure += GAMEPLAY_CONFIG.pressure.leakPerRipple;
+      gameState.eventMessage = "LEAKED RIPPLE: +10% PRESSURE";
+      gameState.eventType = "leak";
+      gameState.eventRemainingSeconds = GAMEPLAY_CONFIG.eventFeedback.durationSeconds;
     }
 
     return ripple.y - ripple.radius <= channel.bottom;
@@ -423,6 +440,22 @@ function drawStormBanner() {
   context.textAlign = "left";
 }
 
+function drawEventBanner() {
+  if (gameState.eventRemainingSeconds <= 0) {
+    return;
+  }
+
+  const banner = GAMEPLAY_CONFIG.eventFeedback.banner;
+  const color = gameState.eventType === "leak" ? "#7f3b39" : "#286c60";
+  context.fillStyle = color;
+  context.fillRect((canvas.width - banner.width) / 2, banner.top, banner.width, banner.height);
+  context.fillStyle = "#f4f1de";
+  context.font = "bold 14px sans-serif";
+  context.textAlign = "center";
+  context.fillText(gameState.eventMessage, canvas.width / 2, banner.top + 19);
+  context.textAlign = "left";
+}
+
 function drawControlsStrip() {
   context.fillStyle = "#091622";
   context.fillRect(0, 558, canvas.width, 42);
@@ -444,6 +477,9 @@ function restartLevel() {
   gameState.stormPhase = "idle";
   gameState.stormRemainingSeconds = 0;
   gameState.nextStormAt = getCurrentLevel().firstStormSeconds;
+  gameState.eventMessage = "";
+  gameState.eventType = "";
+  gameState.eventRemainingSeconds = 0;
   gameState.remainingSeconds = getCurrentLevel().durationSeconds;
   gameState.phase = "playing";
   gameState.endReason = "";
@@ -535,6 +571,7 @@ function update(deltaSeconds) {
 
   const level = getCurrentLevel();
   gameState.elapsedSeconds += deltaSeconds;
+  gameState.eventRemainingSeconds = Math.max(0, gameState.eventRemainingSeconds - deltaSeconds);
   updateStorms(deltaSeconds);
   updateMover(deltaSeconds);
   gameState.pressure = Math.max(
@@ -634,6 +671,7 @@ function draw() {
   drawRipples();
   drawMover();
   drawStormBanner();
+  drawEventBanner();
   context.fillStyle = "#f4f1de";
   context.font = "16px sans-serif";
   context.fillText(`Time ${Math.ceil(gameState.remainingSeconds)}s`, 560, 102);
