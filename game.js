@@ -1,8 +1,52 @@
 const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
 
+const CONFIG = {
+  k: 0.8,
+  relief: 0.05,
+  maxStrength: 1,
+  driftSpeed: 0.1,
+};
+
+const LEVELS = [
+  {
+    name: "Calm Chart",
+    channelCount: 1,
+    driftScale: 0.8,
+    strengthUnlocked: false,
+    hintMode: "always",
+    stormInterval: 0,
+    redline: 100,
+    duration: 45,
+    leakage: 0,
+  },
+  {
+    name: "Storm Lanes",
+    channelCount: 3,
+    driftScale: 2,
+    strengthUnlocked: true,
+    hintMode: "delayed",
+    stormInterval: 15,
+    redline: 90,
+    duration: 75,
+    leakage: 0,
+  },
+  {
+    name: "Cartographer's Gauntlet",
+    channelCount: 5,
+    driftScale: 4,
+    strengthUnlocked: true,
+    hintMode: "none",
+    stormInterval: 8,
+    redline: 80,
+    duration: 100,
+    leakage: 0.12,
+  },
+];
+
 const gameState = {
   elapsedSeconds: 0,
+  levelIndex: 0,
   selectedRig: 0,
   strengthAngle: Math.PI / 2,
   timingPosition: 0.5,
@@ -10,14 +54,17 @@ const gameState = {
   badWaveAmplitude: 0.65,
   residual: 0,
   pressure: 0,
-  remainingSeconds: 45,
+  remainingSeconds: LEVELS[0].duration,
   phase: "playing",
   endReason: "",
 };
 
 let lastFrameTime = null;
 const channelYs = [220, 330, 440];
-const PRESSURE_DANGER_LINE = 80;
+
+function getCurrentLevel() {
+  return LEVELS[gameState.levelIndex];
+}
 
 function drawChannels() {
   const borderColor = getResidualColor(gameState.residual);
@@ -122,7 +169,7 @@ function drawPressureGauge() {
   const width = 250;
   const height = 20;
   const filledWidth = width * Math.min(gameState.pressure, 100) / 100;
-  const dangerX = x + width * PRESSURE_DANGER_LINE / 100;
+  const dangerX = x + width * getCurrentLevel().redline / 100;
 
   context.fillStyle = "#f4f1de";
   context.font = "16px sans-serif";
@@ -161,6 +208,7 @@ function drawEndOverlay() {
 }
 
 function restartLevel() {
+  const level = getCurrentLevel();
   gameState.elapsedSeconds = 0;
   gameState.selectedRig = 0;
   gameState.strengthAngle = Math.PI / 2;
@@ -168,7 +216,7 @@ function restartLevel() {
   gameState.badWavePhase = 0;
   gameState.residual = 0;
   gameState.pressure = 0;
-  gameState.remainingSeconds = 45;
+  gameState.remainingSeconds = level.duration;
   gameState.phase = "playing";
   gameState.endReason = "";
 }
@@ -223,20 +271,21 @@ function update(deltaSeconds) {
   }
 
   gameState.elapsedSeconds += deltaSeconds;
-  gameState.badWavePhase += deltaSeconds * 0.8;
+  const level = getCurrentLevel();
+  gameState.badWavePhase += deltaSeconds * CONFIG.driftSpeed * level.driftScale;
   gameState.residual = calculateResidual(
     gameState.badWaveAmplitude,
     gameState.badWavePhase,
     gameState.strengthAngle,
     gameState.timingPosition,
-    1
+    CONFIG.maxStrength
   );
   gameState.pressure = Math.max(0, Math.min(100,
-    gameState.pressure + gameState.residual * 0.8 * deltaSeconds - 0.05 * deltaSeconds
+    gameState.pressure + gameState.residual * CONFIG.k * deltaSeconds - CONFIG.relief * deltaSeconds
   ));
   gameState.remainingSeconds = Math.max(0, gameState.remainingSeconds - deltaSeconds);
 
-  if (gameState.pressure >= PRESSURE_DANGER_LINE) {
+  if (gameState.pressure >= level.redline) {
     gameState.phase = "lost";
     gameState.endReason = "Pressure crossed the danger line.";
   } else if (gameState.remainingSeconds <= 0) {
@@ -270,6 +319,9 @@ function handleKeyDown(event) {
 
   if (gameState.phase !== "playing") {
     if (key === "enter") {
+      if (gameState.phase === "won" && gameState.levelIndex < LEVELS.length - 1) {
+        gameState.levelIndex += 1;
+      }
       restartLevel();
     }
     return;
@@ -296,6 +348,7 @@ function draw() {
 
   context.font = "18px sans-serif";
   context.fillText(`Elapsed: ${gameState.elapsedSeconds.toFixed(1)} seconds`, 560, 80);
+  context.fillText(`Level ${gameState.levelIndex + 1}: ${getCurrentLevel().name}`, 24, 195);
 
   drawPressureGauge();
   drawChannels();
