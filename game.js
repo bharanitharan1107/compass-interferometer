@@ -442,16 +442,22 @@ function drawInstructions() {
 }
 
 function drawStormBanner() {
-  if (gameState.stormPhase === "idle") {
-    return;
-  }
-
   const banner = GAMEPLAY_CONFIG.storm.banner;
-  const phaseLabel = gameState.stormPhase === "warning"
-    ? "STORM INCOMING"
-    : "DECLINATION STORM ACTIVE";
-  const text = `${phaseLabel} ${gameState.stormRemainingSeconds.toFixed(1)}s`;
-  context.fillStyle = gameState.stormPhase === "warning" ? "#8f6030" : "#7f3b39";
+  const isIdle = gameState.stormPhase === "idle";
+  const phaseLabel = isIdle
+    ? "NEXT STORM IN"
+    : gameState.stormPhase === "warning"
+      ? "STORM INCOMING"
+      : "DECLINATION STORM ACTIVE";
+  const secondsRemaining = isIdle
+    ? Math.max(0, gameState.nextStormAt - gameState.elapsedSeconds)
+    : gameState.stormRemainingSeconds;
+  const text = `${phaseLabel} ${secondsRemaining.toFixed(1)}s`;
+  context.fillStyle = isIdle
+    ? "#173843"
+    : gameState.stormPhase === "warning"
+      ? "#8f6030"
+      : "#7f3b39";
   context.fillRect((canvas.width - banner.width) / 2, banner.top, banner.width, banner.height);
   context.fillStyle = "#f4f1de";
   context.font = "bold 16px sans-serif";
