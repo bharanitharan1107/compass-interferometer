@@ -43,6 +43,7 @@ const GAMEPLAY_CONFIG = {
   ripple: {
     swayFrequency: 2.2,
     phaseRange: Math.PI * 2,
+    largeCoreRadius: 3,
   },
   intensity: {
     initialSteps: 1,
@@ -294,13 +295,18 @@ function updateRipples(deltaSeconds) {
 
 function drawRipples() {
   gameState.ripples.forEach(ripple => {
-    context.strokeStyle = ripple.radius === getCurrentLevel().largeRippleRadius
-      ? "#c2a36d"
-      : "#6eabb0";
+    const isLarge = ripple.radius === getCurrentLevel().largeRippleRadius;
+    context.strokeStyle = isLarge ? "#c2a36d" : "#6eabb0";
     context.lineWidth = 2;
     context.beginPath();
     context.arc(ripple.x, ripple.y, ripple.radius, 0, GAMEPLAY_CONFIG.ripple.phaseRange);
     context.stroke();
+    if (isLarge) {
+      context.fillStyle = "#c2a36d";
+      context.beginPath();
+      context.arc(ripple.x, ripple.y, GAMEPLAY_CONFIG.ripple.largeCoreRadius, 0, GAMEPLAY_CONFIG.ripple.phaseRange);
+      context.fill();
+    }
   });
 }
 
