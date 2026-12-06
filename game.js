@@ -1,6 +1,109 @@
 const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
 
+const GAMEPLAY_CONFIG = {
+  canvas: {
+    width: 800,
+    height: 600,
+  },
+  channel: {
+    left: 250,
+    right: 550,
+    top: 72,
+    bottom: 450,
+    splitterY: 390,
+    pressureGaugeY: 515,
+  },
+  pressure: {
+    start: 0,
+    gaugeMaximum: 50,
+    redline: 40,
+    greenMaximum: 25,
+    leakPerRipple: 10,
+  },
+  energy: {
+    start: 100,
+    maximum: 100,
+    moveCostPerPixel: 0.08,
+    refillPerSecond: 20,
+    emptySpeedMultiplier: 0.3,
+  },
+  mover: {
+    width: 44,
+    height: 10,
+    hitPadding: 18,
+    moveSpeed: 220,
+  },
+  ripple: {
+    swayFrequency: 2.2,
+  },
+  intensity: {
+    initialSteps: 1,
+    stepSeconds: 5,
+    maximumSteps: 8,
+    speedIncreasePerStep: 0.07,
+    spawnRateIncreasePerStep: 0.09,
+  },
+  storm: {
+    warningSeconds: 1.6,
+    activeSeconds: 5,
+    speedMultiplier: 1.25,
+  },
+  levels: [
+    {
+      name: "Light Storms",
+      objective: ["Cancel incoming ripples.", "Keep pressure below 40% for one minute."],
+      durationSeconds: 60,
+      baseRippleSpeed: 60,
+      spawnIntervalMinimum: 2.2,
+      spawnIntervalMaximum: 3.4,
+      swayAmplitude: 24,
+      stormSwayAmplitude: 40,
+      largeRippleChance: 0,
+      smallRippleRadius: 12,
+      largeRippleRadius: 17,
+      firstStormSeconds: 16,
+      stormGapSeconds: 16,
+      pressureVentPerSecond: 2,
+    },
+    {
+      name: "Declination Storms",
+      objective: ["Track the ripples as storms bend their paths.", "Move the splitter to catch them before they leak."],
+      durationSeconds: 60,
+      baseRippleSpeed: 75,
+      spawnIntervalMinimum: 1.8,
+      spawnIntervalMaximum: 3,
+      swayAmplitude: 34,
+      stormSwayAmplitude: 55,
+      largeRippleChance: 0.2,
+      smallRippleRadius: 9,
+      largeRippleRadius: 14,
+      firstStormSeconds: 13,
+      stormGapSeconds: 13,
+      pressureVentPerSecond: 1.8,
+    },
+    {
+      name: "Core Surge",
+      objective: ["Catch the fastest and widest-moving ripples.", "Survive the core surge without crossing redline."],
+      durationSeconds: 60,
+      baseRippleSpeed: 90,
+      spawnIntervalMinimum: 1.5,
+      spawnIntervalMaximum: 2.6,
+      swayAmplitude: 44,
+      stormSwayAmplitude: 70,
+      largeRippleChance: 0.3,
+      smallRippleRadius: 6,
+      largeRippleRadius: 11,
+      firstStormSeconds: 10,
+      stormGapSeconds: 10,
+      pressureVentPerSecond: 1.8,
+    },
+  ],
+};
+
+canvas.width = GAMEPLAY_CONFIG.canvas.width;
+canvas.height = GAMEPLAY_CONFIG.canvas.height;
+
 const CONFIG = {
   k: 0.8,
   relief: 0.05,

@@ -32,3 +32,10 @@
 - Numeric layout, wave, and color values remain in drawing/simulation code as literals. The new G1155 tunable ripple and storm values need to be centralized in configuration.
 
 The least disruptive path is to preserve the existing Canvas page, game loop, render/update split, and level lifecycle, then replace the phasor-based channel simulation with configured falling-ripple state and adapt the existing HUD/screens to the new pressure and resource rules.
+
+## G1155 implementation decisions
+
+- The table's single "First storm / gap" value is used for both the first-storm delay and the recurring storm gap.
+- Intensity starts at step 1 and increases once every five seconds, up to step 8.
+- The spec does not set mover speed or energy cost per distance; use 220 canvas pixels per second and 0.08 energy per pixel as initial tuning values.
+- A level fails only when pressure is strictly greater than 40%, matching "above 40" rather than failing at exactly 40%.
