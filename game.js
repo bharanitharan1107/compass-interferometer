@@ -1,11 +1,14 @@
 const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
 
-let elapsedSeconds = 0;
+const gameState = {
+  elapsedSeconds: 0,
+};
+
 let lastFrameTime = null;
 
 function update(deltaSeconds) {
-  elapsedSeconds += deltaSeconds;
+  gameState.elapsedSeconds += deltaSeconds;
 }
 
 function draw() {
@@ -18,7 +21,7 @@ function draw() {
 
   context.font = "18px sans-serif";
   context.fillText("Game loop ready", 40, 110);
-  context.fillText(`Elapsed: ${elapsedSeconds.toFixed(1)} seconds`, 40, 145);
+  context.fillText(`Elapsed: ${gameState.elapsedSeconds.toFixed(1)} seconds`, 40, 145);
 }
 
 function gameLoop(frameTime) {
