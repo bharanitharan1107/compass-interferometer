@@ -60,16 +60,23 @@ const gameState = {
 };
 
 let lastFrameTime = null;
-const channelYs = [220, 330, 440];
 
 function getCurrentLevel() {
   return LEVELS[gameState.levelIndex];
 }
 
+function getChannelY(index) {
+  const channelCount = getCurrentLevel().channelCount;
+  const firstCenter = 330 - (channelCount - 1) * 55;
+
+  return firstCenter - 36 + index * 110;
+}
+
 function drawChannels() {
   const borderColor = getResidualColor(gameState.residual);
 
-  channelYs.forEach((y, index) => {
+  for (let index = 0; index < getCurrentLevel().channelCount; index += 1) {
+    const y = getChannelY(index);
     context.fillStyle = "#183948";
     context.fillRect(90, y, 620, 72);
 
@@ -89,7 +96,7 @@ function drawChannels() {
     context.fillStyle = "#c5d3c7";
     context.font = "14px sans-serif";
     context.fillText(`Channel ${index + 1}`, 24, y + 40);
-  });
+  }
 }
 
 function getResidualColor(residual) {
@@ -111,7 +118,7 @@ function drawRig() {
 
   context.fillStyle = "#c5d3c7";
   context.font = "16px sans-serif";
-  context.fillText("Strength dial", 70, 105);
+  context.fillText(getCurrentLevel().strengthUnlocked ? "Strength dial" : "Strength auto-matched", 70, 105);
   context.fillText("Timing slider", 280, 105);
 
   context.strokeStyle = "#c5d3c7";
@@ -142,12 +149,32 @@ function drawRig() {
   context.lineTo(sliderEnd, sliderY);
   context.stroke();
 
+  if (getCurrentLevel().hintMode === "always") {
+    const hintPosition = ((gameState.badWavePhase / (2 * Math.PI)) % 1 + 1) % 1;
+    const hintX = sliderStart + hintPosition * (sliderEnd - sliderStart);
+    context.strokeStyle = "rgba(244, 241, 222, 0.65)";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(hintX, sliderY - 17);
+    context.lineTo(hintX, sliderY + 17);
+    context.stroke();
+    context.fillStyle = "rgba(244, 241, 222, 0.65)";
+    context.beginPath();
+    context.moveTo(hintX, sliderY - 21);
+    context.lineTo(hintX - 6, sliderY - 29);
+    context.lineTo(hintX + 6, sliderY - 29);
+    context.closePath();
+    context.fill();
+    context.font = "12px sans-serif";
+    context.fillText("hint", hintX - 12, sliderY - 34);
+  }
+
   context.fillStyle = "#f4f1de";
   context.beginPath();
   context.arc(sliderX, sliderY, 11, 0, Math.PI * 2);
   context.fill();
 
-  const rigY = channelYs[gameState.selectedRig] + 36;
+  const rigY = getChannelY(gameState.selectedRig) + 36;
   context.fillStyle = "#f4f1de";
   context.beginPath();
   context.moveTo(365, rigY - 12);
@@ -243,7 +270,7 @@ function drawWaveLine(baseline, color, valueAt) {
 }
 
 function drawWaveGraphs() {
-  const playerWave = getPlayerWave(gameState.strengthAngle, gameState.timingPosition, 1);
+  const playerWave = getPlayerWave(gameState.strengthAngle, gameState.timingPosition, CONFIG.maxStrength);
   const badValueAt = spatialPhase => gameState.badWaveAmplitude
     * Math.sin(spatialPhase + gameState.badWavePhase);
   const playerValueAt = spatialPhase => playerWave.strength
@@ -273,6 +300,10 @@ function update(deltaSeconds) {
   gameState.elapsedSeconds += deltaSeconds;
   const level = getCurrentLevel();
   gameState.badWavePhase += deltaSeconds * CONFIG.driftSpeed * level.driftScale;
+  if (!level.strengthUnlocked) {
+    const matchedStrength = Math.min(CONFIG.maxStrength, gameState.badWaveAmplitude) / CONFIG.maxStrength;
+    gameState.strengthAngle = Math.acos(matchedStrength);
+  }
   gameState.residual = calculateResidual(
     gameState.badWaveAmplitude,
     gameState.badWavePhase,
@@ -328,9 +359,13 @@ function handleKeyDown(event) {
   }
 
   if (key === "a") {
-    gameState.strengthAngle -= 0.12;
+    if (getCurrentLevel().strengthUnlocked) {
+      gameState.strengthAngle -= 0.12;
+    }
   } else if (key === "d") {
-    gameState.strengthAngle += 0.12;
+    if (getCurrentLevel().strengthUnlocked) {
+      gameState.strengthAngle += 0.12;
+    }
   } else if (key === "w" || key === "arrowup") {
     gameState.timingPosition = Math.min(1, gameState.timingPosition + 0.02);
   } else if (key === "s" || key === "arrowdown") {
