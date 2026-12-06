@@ -335,10 +335,11 @@ function drawInstructions() {
 
 function drawControlsStrip() {
   context.fillStyle = "#091622";
-  context.fillRect(0, 568, canvas.width, 32);
+  context.fillRect(0, 558, canvas.width, 42);
   context.fillStyle = "#d7e4dc";
-  context.font = "13px sans-serif";
-  context.fillText("1-5 / click: rig    A/D: Strength    W/S or \u2191/\u2193: Timing    R: Restart    Enter: Next / Retry", 18, 589);
+  context.font = "12px sans-serif";
+  context.fillText("1-5 / click: rig    A/D / wheel: Strength", 18, 576);
+  context.fillText("W/S / \u2191\u2193: Timing    R: Restart    Enter: Next / Retry", 18, 594);
 }
 
 function restartLevel() {
@@ -353,6 +354,33 @@ function restartLevel() {
   gameState.remainingSeconds = level.duration;
   gameState.phase = "playing";
   gameState.endReason = "";
+}
+
+function handleCanvasClick(event) {
+  if (gameState.phase !== "playing") {
+    return;
+  }
+
+  const bounds = canvas.getBoundingClientRect();
+  const scaleY = canvas.height / bounds.height;
+  const pointerY = (event.clientY - bounds.top) * scaleY;
+
+  for (let index = 0; index < getCurrentLevel().channelCount; index += 1) {
+    const channelY = getChannelY(index);
+    if (pointerY >= channelY && pointerY <= channelY + 72) {
+      gameState.selectedRig = index;
+      return;
+    }
+  }
+}
+
+function handleWheel(event) {
+  if (gameState.phase !== "playing" || !getCurrentLevel().strengthUnlocked) {
+    return;
+  }
+
+  event.preventDefault();
+  gameState.strengthAngle += event.deltaY < 0 ? -0.12 : 0.12;
 }
 
 function drawWaveLine(baseline, color, valueAt) {
@@ -489,7 +517,12 @@ function handleKeyDown(event) {
     return;
   }
 
-  if (key === "a") {
+  if (/^[1-5]$/.test(key)) {
+    const rigIndex = Number(key) - 1;
+    if (rigIndex < getCurrentLevel().channelCount) {
+      gameState.selectedRig = rigIndex;
+    }
+  } else if (key === "a") {
     if (getCurrentLevel().strengthUnlocked) {
       gameState.strengthAngle -= 0.12;
     }
@@ -515,6 +548,7 @@ function draw() {
   context.font = "18px sans-serif";
   context.fillText(`Elapsed: ${gameState.elapsedSeconds.toFixed(1)} seconds`, 560, 80);
   context.fillText(`Level ${gameState.levelIndex + 1}: ${getCurrentLevel().name}`, 24, 195);
+  context.fillText(`Rig ${gameState.selectedRig + 1} / ${getCurrentLevel().channelCount}`, 24, 216);
 
   drawPressureGauge();
   drawInstructions();
@@ -540,5 +574,7 @@ function gameLoop(frameTime) {
   requestAnimationFrame(gameLoop);
 }
 
+canvas.addEventListener("click", handleCanvasClick);
+canvas.addEventListener("wheel", handleWheel, { passive: false });
 document.addEventListener("keydown", handleKeyDown);
 requestAnimationFrame(gameLoop);
