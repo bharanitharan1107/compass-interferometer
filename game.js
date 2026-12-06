@@ -37,6 +37,7 @@ const GAMEPLAY_CONFIG = {
   },
   ripple: {
     swayFrequency: 2.2,
+    phaseRange: Math.PI * 2,
   },
   intensity: {
     initialSteps: 1,
@@ -158,6 +159,8 @@ const gameState = {
   selectedRig: 0,
   rigs: [],
   channels: [],
+  ripples: [],
+  nextRippleSpawnAt: 0,
   moverX: (GAMEPLAY_CONFIG.channel.left + GAMEPLAY_CONFIG.channel.right) / 2,
   residual: 0,
   pressure: 0,
@@ -287,6 +290,78 @@ function clampMoverX(x) {
 function isRippleCancelled(ripple) {
   return Math.abs(ripple.x - gameState.moverX)
     < GAMEPLAY_CONFIG.mover.hitPadding + ripple.radius;
+}
+
+function getRippleLevel() {
+  return GAMEPLAY_CONFIG.levels[gameState.levelIndex];
+}
+
+function spawnRipple() {
+  const level = getRippleLevel();
+  const isLarge = Math.random() < level.largeRippleChance;
+  const radius = isLarge ? level.largeRippleRadius : level.smallRippleRadius;
+  const channel = GAMEPLAY_CONFIG.channel;
+  const minimumX = channel.left + radius;
+  const maximumX = channel.right - radius;
+
+  gameState.ripples.push({
+    baseX: minimumX + Math.random() * (maximumX - minimumX),
+    x: (minimumX + maximumX) / 2,
+    y: channel.top - radius,
+    age: 0,
+    phase: Math.random() * GAMEPLAY_CONFIG.ripple.phaseRange,
+    speed: level.baseRippleSpeed,
+    swayAmplitude: level.swayAmplitude,
+    radius,
+    passedSplitter: false,
+  });
+}
+
+function updateRipples(deltaSeconds) {
+  const level = getRippleLevel();
+
+  if (gameState.elapsedSeconds >= gameState.nextRippleSpawnAt) {
+    spawnRipple();
+    const intervalRange = level.spawnIntervalMaximum - level.spawnIntervalMinimum;
+    gameState.nextRippleSpawnAt = gameState.elapsedSeconds
+      + level.spawnIntervalMinimum + Math.random() * intervalRange;
+  }
+
+  const channel = GAMEPLAY_CONFIG.channel;
+  gameState.ripples = gameState.ripples.filter(ripple => {
+    const previousY = ripple.y;
+    ripple.age += deltaSeconds;
+    ripple.y += ripple.speed * deltaSeconds;
+    const minimumX = channel.left + ripple.radius;
+    const maximumX = channel.right - ripple.radius;
+    ripple.x = Math.max(minimumX, Math.min(
+      maximumX,
+      ripple.baseX + Math.sin(ripple.age * GAMEPLAY_CONFIG.ripple.swayFrequency + ripple.phase)
+        * ripple.swayAmplitude
+    ));
+
+    if (!ripple.passedSplitter && previousY < channel.splitterY && ripple.y >= channel.splitterY) {
+      ripple.passedSplitter = true;
+      ripple.cancelled = isRippleCancelled(ripple);
+      if (ripple.cancelled) {
+        return false;
+      }
+    }
+
+    return ripple.y - ripple.radius <= channel.bottom;
+  });
+}
+
+function drawRipples() {
+  gameState.ripples.forEach(ripple => {
+    context.strokeStyle = ripple.radius === getRippleLevel().largeRippleRadius
+      ? "#c2a36d"
+      : "#6eabb0";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(ripple.x, ripple.y, ripple.radius, 0, GAMEPLAY_CONFIG.ripple.phaseRange);
+    context.stroke();
+  });
 }
 
 function drawStorms() {
@@ -522,6 +597,8 @@ function restartLevel() {
   gameState.elapsedSeconds = 0;
   gameState.selectedRig = 0;
   gameState.moverX = (GAMEPLAY_CONFIG.channel.left + GAMEPLAY_CONFIG.channel.right) / 2;
+  gameState.ripples = [];
+  gameState.nextRippleSpawnAt = 0;
   gameState.rigs = createRigs(level);
   gameState.channels = createChannels(level);
   gameState.residual = 0;
@@ -634,6 +711,7 @@ function update(deltaSeconds) {
   }
 
   gameState.elapsedSeconds += deltaSeconds;
+  updateRipples(deltaSeconds);
   const level = getCurrentLevel();
   updateStorms(deltaSeconds);
   let totalResidual = 0;
@@ -766,6 +844,7 @@ function draw() {
   drawPressureGauge();
   drawInstructions();
   drawChannels();
+  drawRipples();
   drawMover();
   drawStorms();
   drawWaveGraphs();
