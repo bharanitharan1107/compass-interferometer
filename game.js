@@ -241,30 +241,28 @@ gameState.rigs = createRigs(getCurrentLevel());
 gameState.channels = createChannels(getCurrentLevel());
 
 function drawChannels() {
-  for (let index = 0; index < getCurrentLevel().channelCount; index += 1) {
-    const y = getChannelY(index);
-    const height = getChannelHeight();
-    const channel = gameState.channels[index];
-    context.fillStyle = "#183948";
-    context.fillRect(90, y, 620, height);
+  const channel = GAMEPLAY_CONFIG.channel;
+  const width = channel.right - channel.left;
+  const height = channel.bottom - channel.top;
+  const centerX = channel.left + width / 2;
 
-    context.strokeStyle = getResidualColor(channel.residual);
-    context.lineWidth = 3;
-    context.strokeRect(90, y, 620, height);
+  context.fillStyle = "#0b1c29";
+  context.fillRect(channel.left, channel.top, width, height);
+  context.strokeStyle = "#2f7b80";
+  context.lineWidth = 3;
+  context.strokeRect(channel.left, channel.top, width, height);
+  context.setLineDash([12, 10]);
+  context.strokeStyle = "#184b56";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(centerX, channel.top);
+  context.lineTo(centerX, channel.bottom);
+  context.stroke();
+  context.setLineDash([]);
 
-    context.setLineDash([12, 10]);
-    context.strokeStyle = "#527b82";
-    context.lineWidth = 1;
-    context.beginPath();
-    context.moveTo(100, y + height / 2);
-    context.lineTo(700, y + height / 2);
-    context.stroke();
-    context.setLineDash([]);
-
-    context.fillStyle = "#c5d3c7";
-    context.font = "14px sans-serif";
-    context.fillText(`Channel ${index + 1}`, 24, y + height / 2 + 5);
-  }
+  context.fillStyle = "#8ab8b8";
+  context.font = "14px sans-serif";
+  context.fillText("RIPPLE CHANNEL", channel.left + 12, channel.top + 24);
 }
 
 function drawStorms() {
