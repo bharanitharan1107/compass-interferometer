@@ -3,13 +3,15 @@ const context = canvas.getContext("2d");
 
 const gameState = {
   elapsedSeconds: 0,
+  selectedRig: 0,
+  strengthAngle: Math.PI / 2,
+  timingPosition: 0.5,
 };
 
 let lastFrameTime = null;
+const channelYs = [220, 330, 440];
 
 function drawChannels() {
-  const channelYs = [220, 330, 440];
-
   channelYs.forEach((y, index) => {
     context.fillStyle = "#183948";
     context.fillRect(90, y, 620, 72);
@@ -33,6 +35,65 @@ function drawChannels() {
   });
 }
 
+function drawRig() {
+  const dialX = 120;
+  const dialY = 150;
+  const dialRadius = 32;
+
+  context.fillStyle = "#c5d3c7";
+  context.font = "16px sans-serif";
+  context.fillText("Strength dial", 70, 105);
+  context.fillText("Timing slider", 280, 105);
+
+  context.strokeStyle = "#c5d3c7";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.arc(dialX, dialY, dialRadius, 0, Math.PI * 2);
+  context.stroke();
+
+  context.strokeStyle = "#f4f1de";
+  context.lineWidth = 4;
+  context.beginPath();
+  context.moveTo(dialX, dialY);
+  context.lineTo(
+    dialX + Math.cos(gameState.strengthAngle) * dialRadius,
+    dialY + Math.sin(gameState.strengthAngle) * dialRadius
+  );
+  context.stroke();
+
+  const sliderStart = 280;
+  const sliderEnd = 690;
+  const sliderY = 150;
+  const sliderX = sliderStart + gameState.timingPosition * (sliderEnd - sliderStart);
+
+  context.strokeStyle = "#c5d3c7";
+  context.lineWidth = 6;
+  context.beginPath();
+  context.moveTo(sliderStart, sliderY);
+  context.lineTo(sliderEnd, sliderY);
+  context.stroke();
+
+  context.fillStyle = "#f4f1de";
+  context.beginPath();
+  context.arc(sliderX, sliderY, 11, 0, Math.PI * 2);
+  context.fill();
+
+  const rigY = channelYs[gameState.selectedRig] + 36;
+  context.fillStyle = "#f4f1de";
+  context.beginPath();
+  context.moveTo(365, rigY - 12);
+  context.lineTo(385, rigY + 10);
+  context.lineTo(345, rigY + 10);
+  context.closePath();
+  context.fill();
+  context.strokeStyle = "#f4f1de";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(365, rigY - 12);
+  context.lineTo(365, rigY - 27);
+  context.stroke();
+}
+
 function update(deltaSeconds) {
   gameState.elapsedSeconds += deltaSeconds;
 }
@@ -42,6 +103,7 @@ function draw() {
   context.fillRect(0, 0, canvas.width, canvas.height);
 
   drawChannels();
+  drawRig();
 
   context.fillStyle = "#f4f1de";
   context.font = "bold 32px sans-serif";
