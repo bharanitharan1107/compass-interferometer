@@ -27,6 +27,7 @@ const GAMEPLAY_CONFIG = {
     moveCostPerPixel: 0.12,
     refillPerSecond: 20,
     emptySpeedMultiplier: 0.3,
+    lowWarningThreshold: 15,
     bar: {
       left: 560,
       top: 250,
@@ -354,17 +355,27 @@ function drawEnergyGauge() {
   const energy = GAMEPLAY_CONFIG.energy;
   const bar = energy.bar;
   const filledWidth = bar.width * gameState.energy / energy.maximum;
+  const barColor = gameState.energy <= 0
+    ? "#ff675e"
+    : gameState.energy <= energy.lowWarningThreshold
+      ? "#d3a255"
+      : "#3eaaa0";
 
   context.fillStyle = "#f4f1de";
   context.font = "16px sans-serif";
   context.fillText(`Energy ${Math.round(gameState.energy)}%`, bar.left, bar.top - 10);
   context.fillStyle = "#233947";
   context.fillRect(bar.left, bar.top, bar.width, bar.height);
-  context.fillStyle = "#3eaaa0";
+  context.fillStyle = barColor;
   context.fillRect(bar.left, bar.top, filledWidth, bar.height);
   context.strokeStyle = "#d7e4dc";
   context.lineWidth = 2;
   context.strokeRect(bar.left, bar.top, bar.width, bar.height);
+  if (gameState.energy <= 0) {
+    context.fillStyle = "#ff8178";
+    context.font = "12px sans-serif";
+    context.fillText("MOVEMENT SLOWED", bar.left, bar.top + bar.height + 16);
+  }
 }
 
 function drawPhaseOverlay() {
