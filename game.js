@@ -46,6 +46,10 @@ const GAMEPLAY_CONFIG = {
     speedIncreasePerStep: 0.07,
     spawnRateIncreasePerStep: 0.09,
   },
+  hint: {
+    firstLevelSeconds: 12,
+    firstLevelText: "Slide the white bar under each ripple to cancel it.",
+  },
   storm: {
     warningSeconds: 1.6,
     activeSeconds: 5,
@@ -106,70 +110,15 @@ const GAMEPLAY_CONFIG = {
 canvas.width = GAMEPLAY_CONFIG.canvas.width;
 canvas.height = GAMEPLAY_CONFIG.canvas.height;
 
-const CONFIG = {
-  k: 0.8,
-  relief: 0.05,
-  maxStrength: 1,
-  driftSpeed: 0.1,
-};
-
-const LEVELS = [
-  {
-    name: "Calm Chart",
-    channelCount: 1,
-    driftScale: 0.8,
-    strengthUnlocked: false,
-    hintMode: "always",
-    stormInterval: 0,
-    stormDuration: 0,
-    redline: 100,
-    duration: 45,
-    leakage: 0,
-  },
-  {
-    name: "Storm Lanes",
-    channelCount: 3,
-    driftScale: 2,
-    strengthUnlocked: true,
-    hintMode: "delayed",
-    stormInterval: 15,
-    stormDuration: 8,
-    redline: 90,
-    duration: 75,
-    leakage: 0,
-  },
-  {
-    name: "Cartographer's Gauntlet",
-    channelCount: 5,
-    driftScale: 4,
-    strengthUnlocked: true,
-    hintMode: "none",
-    stormInterval: 8,
-    stormDuration: 10,
-    redline: 80,
-    duration: 100,
-    leakage: 0.12,
-  },
-];
-
 const gameState = {
   elapsedSeconds: 0,
   animationSeconds: 0,
   levelIndex: 0,
-  selectedRig: 0,
-  rigs: [],
-  channels: [],
   ripples: [],
   nextRippleSpawnAt: 0,
   moverX: (GAMEPLAY_CONFIG.channel.left + GAMEPLAY_CONFIG.channel.right) / 2,
-  residual: 0,
-  pressure: 0,
-  storms: [],
-  stormSequence: 0,
-  nextStormAt: LEVELS[0].stormInterval,
-  flashMessage: "",
-  flashSeconds: 0,
-  remainingSeconds: LEVELS[0].duration,
+  pressure: GAMEPLAY_CONFIG.pressure.start,
+  remainingSeconds: GAMEPLAY_CONFIG.levels[0].durationSeconds,
   phase: "preference",
   tutorialStep: 0,
   endReason: "",
@@ -178,72 +127,8 @@ const gameState = {
 let lastFrameTime = null;
 
 function getCurrentLevel() {
-  return LEVELS[gameState.levelIndex];
+  return GAMEPLAY_CONFIG.levels[gameState.levelIndex];
 }
-
-function getChannelY(index) {
-  const channelCount = getCurrentLevel().channelCount;
-  if (channelCount === 1) {
-    return 294;
-  }
-
-  const firstTop = 267;
-  const spacing = channelCount >= 5 ? 47 : 76;
-  return firstTop + index * spacing;
-}
-
-function getChannelHeight() {
-  return getCurrentLevel().channelCount >= 5 ? 44 : 72;
-}
-
-function createRigs(level) {
-  return Array.from({ length: level.channelCount }, () => ({
-    strengthAngle: Math.PI / 2,
-    timingPosition: 0.5,
-  }));
-}
-
-function createChannels(level) {
-  return Array.from({ length: level.channelCount }, (_, index) => ({
-    amplitude: level.channelCount === 1 ? 0.65 : 0.42 + index * 0.08,
-    phase: level.channelCount === 1 ? 0 : 0.6 + index * 1.15,
-    residual: 0,
-    failingSeconds: 0,
-  }));
-}
-
-function getSelectedRig() {
-  return gameState.rigs[gameState.selectedRig];
-}
-
-function getSelectedChannel() {
-  return gameState.channels[gameState.selectedRig];
-}
-
-function getBadWave(channelIndex) {
-  const channel = gameState.channels[channelIndex];
-  let real = channel.amplitude * Math.cos(channel.phase);
-  let imaginary = channel.amplitude * Math.sin(channel.phase);
-  const leakage = getCurrentLevel().leakage;
-
-  if (leakage > 0) {
-    for (const neighborIndex of [channelIndex - 1, channelIndex + 1]) {
-      const neighbor = gameState.channels[neighborIndex];
-      if (neighbor) {
-        real += leakage * neighbor.amplitude * Math.cos(neighbor.phase);
-        imaginary += leakage * neighbor.amplitude * Math.sin(neighbor.phase);
-      }
-    }
-  }
-
-  return {
-    amplitude: Math.sqrt(real * real + imaginary * imaginary),
-    phase: Math.atan2(imaginary, real),
-  };
-}
-
-gameState.rigs = createRigs(getCurrentLevel());
-gameState.channels = createChannels(getCurrentLevel());
 
 function drawChannels() {
   const channel = GAMEPLAY_CONFIG.channel;
@@ -292,12 +177,8 @@ function isRippleCancelled(ripple) {
     < GAMEPLAY_CONFIG.mover.hitPadding + ripple.radius;
 }
 
-function getRippleLevel() {
-  return GAMEPLAY_CONFIG.levels[gameState.levelIndex];
-}
-
 function spawnRipple() {
-  const level = getRippleLevel();
+  const level = getCurrentLevel();
   const isLarge = Math.random() < level.largeRippleChance;
   const radius = isLarge ? level.largeRippleRadius : level.smallRippleRadius;
   const channel = GAMEPLAY_CONFIG.channel;
@@ -318,7 +199,7 @@ function spawnRipple() {
 }
 
 function updateRipples(deltaSeconds) {
-  const level = getRippleLevel();
+  const level = getCurrentLevel();
 
   if (gameState.elapsedSeconds >= gameState.nextRippleSpawnAt) {
     spawnRipple();
@@ -346,6 +227,7 @@ function updateRipples(deltaSeconds) {
       if (ripple.cancelled) {
         return false;
       }
+      gameState.pressure += GAMEPLAY_CONFIG.pressure.leakPerRipple;
     }
 
     return ripple.y - ripple.radius <= channel.bottom;
@@ -354,7 +236,7 @@ function updateRipples(deltaSeconds) {
 
 function drawRipples() {
   gameState.ripples.forEach(ripple => {
-    context.strokeStyle = ripple.radius === getRippleLevel().largeRippleRadius
+    context.strokeStyle = ripple.radius === getCurrentLevel().largeRippleRadius
       ? "#c2a36d"
       : "#6eabb0";
     context.lineWidth = 2;
@@ -364,98 +246,42 @@ function drawRipples() {
   });
 }
 
-function drawStorms() {
-  gameState.storms.forEach(storm => {
-    const channelY = getChannelY(storm.channelIndex);
-    const channelHeight = getChannelHeight();
-    const scale = Math.min(1, channelHeight / 72);
-    const centerX = 620;
-    const centerY = channelY + channelHeight / 2;
-
-    context.fillStyle = "rgba(55, 39, 91, 0.86)";
-    context.fillRect(570, channelY + 2, 125, channelHeight - 4);
-    context.fillStyle = "#b9a2ff";
-    context.beginPath();
-    context.arc(centerX - 18 * scale, centerY, 17 * scale, 0, Math.PI * 2);
-    context.arc(centerX, centerY - 8 * scale, 22 * scale, 0, Math.PI * 2);
-    context.arc(centerX + 21 * scale, centerY, 16 * scale, 0, Math.PI * 2);
-    context.fill();
-
-    context.strokeStyle = "#f4f1de";
-    context.lineWidth = 3 * scale;
-    context.beginPath();
-    context.moveTo(centerX + scale, centerY - 5 * scale);
-    context.lineTo(centerX - 8 * scale, centerY + 7 * scale);
-    context.lineTo(centerX + scale, centerY + 7 * scale);
-    context.lineTo(centerX - 4 * scale, centerY + 18 * scale);
-    context.stroke();
-
-    context.fillStyle = "#fff";
-    context.font = "bold 11px sans-serif";
-    context.fillText("BLOCKED", centerX, channelY + channelHeight - 5);
-  });
-}
-
-function isChannelBlocked(channelIndex) {
-  return gameState.storms.some(storm => storm.channelIndex === channelIndex);
-}
-
-function updateStorms(deltaSeconds) {
-  const level = getCurrentLevel();
-  gameState.flashSeconds = Math.max(0, gameState.flashSeconds - deltaSeconds);
-  gameState.storms = gameState.storms
-    .map(storm => ({ ...storm, remainingSeconds: storm.remainingSeconds - deltaSeconds }))
-    .filter(storm => storm.remainingSeconds > 0);
-
-  if (level.stormInterval > 0 && gameState.elapsedSeconds >= gameState.nextStormAt) {
-    const channelIndex = gameState.stormSequence % level.channelCount;
-    gameState.stormSequence += 1;
-    gameState.storms.push({
-      channelIndex,
-      remainingSeconds: level.stormDuration,
-    });
-    gameState.nextStormAt += level.stormInterval;
-    gameState.flashMessage = `Storm blocking channel ${channelIndex + 1}, move your rig!`;
-    gameState.flashSeconds = 2.5;
-  }
-}
-
-function getResidualColor(residual) {
-  if (residual <= 0.12) {
-    return "#62d68b";
-  }
-
-  if (residual <= 0.45) {
-    return "#f3d45c";
-  }
-
-  return "#ff675e";
-}
-
 function drawPressureGauge() {
-  const x = 485;
-  const y = 116;
-  const width = 250;
+  const x = 560;
+  const y = 142;
+  const width = 200;
   const height = 20;
-  const filledWidth = width * Math.min(gameState.pressure, 100) / 100;
-  const dangerX = x + width * getCurrentLevel().redline / 100;
+  const pressure = GAMEPLAY_CONFIG.pressure;
+  const filledWidth = width * Math.min(gameState.pressure, pressure.gaugeMaximum) / pressure.gaugeMaximum;
+  const dangerX = x + width * pressure.redline / pressure.gaugeMaximum;
+  const greenWidth = width * pressure.greenMaximum / pressure.gaugeMaximum;
+  const amberWidth = width * (pressure.redline - pressure.greenMaximum) / pressure.gaugeMaximum;
+  const fillColor = gameState.pressure <= pressure.greenMaximum
+    ? "#62d68b"
+    : gameState.pressure <= pressure.redline
+      ? "#d3a255"
+      : "#ff675e";
 
   context.fillStyle = "#f4f1de";
   context.font = "16px sans-serif";
-  context.fillText(`Pressure ${Math.round(gameState.pressure)}`, x, y - 10);
+  context.fillText(`Pressure ${Math.round(gameState.pressure)}%`, x, y - 10);
   context.fillStyle = "#233947";
   context.fillRect(x, y, width, height);
-  context.fillStyle = "#f3d45c";
-  context.fillRect(x, y, filledWidth, height);
+  context.fillStyle = "#397b62";
+  context.fillRect(x, y, greenWidth, height);
+  context.fillStyle = "#98713e";
+  context.fillRect(x + greenWidth, y, amberWidth, height);
   context.fillStyle = "#ff675e";
   context.fillRect(dangerX, y, width - (dangerX - x), height);
+  context.fillStyle = fillColor;
+  context.fillRect(x, y, filledWidth, height);
   context.strokeStyle = "#f4f1de";
   context.lineWidth = 2;
   context.strokeRect(x, y, width, height);
   context.fillStyle = "#ff9a91";
   context.fillRect(dangerX - 1, y - 5, 3, height + 10);
   context.font = "12px sans-serif";
-  context.fillText("DANGER", dangerX, y + height + 16);
+  context.fillText(`REDLINE ${pressure.redline}%`, dangerX, y + height + 16);
 }
 
 function drawEndOverlay() {
@@ -468,11 +294,15 @@ function drawEndOverlay() {
   context.fillStyle = gameState.phase === "won" ? "#62d68b" : "#ff8178";
   context.textAlign = "center";
   context.font = "bold 38px sans-serif";
-  context.fillText(gameState.phase === "won" ? "Route clear!" : "Route lost", canvas.width / 2, 245);
+  context.fillText(gameState.phase === "won" ? "Level cleared" : "Level failed", canvas.width / 2, 245);
   context.fillStyle = "#f4f1de";
   context.font = "20px sans-serif";
   context.fillText(gameState.endReason, canvas.width / 2, 290);
-  context.fillText("Press Enter to sail again", canvas.width / 2, 345);
+  context.fillText(
+    gameState.phase === "won" ? "Press Enter to continue" : "Press Space, R, or click to retry",
+    canvas.width / 2,
+    345
+  );
   context.textAlign = "left";
 }
 
@@ -564,23 +394,12 @@ function drawIntroScreens() {
 }
 
 function drawInstructions() {
-  const instruction = getCurrentLevel().hintMode === "always"
-    ? "Slide the timing until the white line is flat."
-    : "Match your blue wave to the red wave to keep Pressure low.";
-
-  context.fillStyle = "#f4f1de";
-  context.font = "bold 18px sans-serif";
-  context.fillText(instruction, 24, 235);
-}
-
-function drawFlashMessage() {
-  if (gameState.flashSeconds <= 0) {
+  if (gameState.levelIndex !== 0 || gameState.elapsedSeconds >= GAMEPLAY_CONFIG.hint.firstLevelSeconds) {
     return;
   }
-
-  context.fillStyle = "#ffd166";
-  context.font = "bold 16px sans-serif";
-  context.fillText(gameState.flashMessage, 24, 260);
+  context.fillStyle = "#f4f1de";
+  context.font = "bold 18px sans-serif";
+  context.fillText(GAMEPLAY_CONFIG.hint.firstLevelText, 24, 235);
 }
 
 function drawControlsStrip() {
@@ -593,41 +412,20 @@ function drawControlsStrip() {
 }
 
 function restartLevel() {
-  const level = getCurrentLevel();
   gameState.elapsedSeconds = 0;
-  gameState.selectedRig = 0;
   gameState.moverX = (GAMEPLAY_CONFIG.channel.left + GAMEPLAY_CONFIG.channel.right) / 2;
   gameState.ripples = [];
   gameState.nextRippleSpawnAt = 0;
-  gameState.rigs = createRigs(level);
-  gameState.channels = createChannels(level);
-  gameState.residual = 0;
-  gameState.pressure = 0;
-  gameState.remainingSeconds = level.duration;
-  gameState.storms = [];
-  gameState.stormSequence = 0;
-  gameState.nextStormAt = level.stormInterval;
-  gameState.flashMessage = "";
-  gameState.flashSeconds = 0;
+  gameState.pressure = GAMEPLAY_CONFIG.pressure.start;
+  gameState.remainingSeconds = getCurrentLevel().durationSeconds;
   gameState.phase = "playing";
   gameState.endReason = "";
 }
 
 function handleCanvasClick(event) {
-  if (gameState.phase !== "playing") {
+  if (gameState.phase === "lost") {
+    restartLevel();
     return;
-  }
-
-  const bounds = canvas.getBoundingClientRect();
-  const scaleY = canvas.height / bounds.height;
-  const pointerY = (event.clientY - bounds.top) * scaleY;
-
-  for (let index = 0; index < getCurrentLevel().channelCount; index += 1) {
-    const channelY = getChannelY(index);
-    if (pointerY >= channelY && pointerY <= channelY + getChannelHeight()) {
-      gameState.selectedRig = index;
-      return;
-    }
   }
 }
 
@@ -649,60 +447,6 @@ function handlePointerMove(event) {
   }
 }
 
-function handleWheel(event) {
-  if (gameState.phase !== "playing" || !getCurrentLevel().strengthUnlocked) {
-    return;
-  }
-
-  event.preventDefault();
-  getSelectedRig().strengthAngle += event.deltaY < 0 ? -0.12 : 0.12;
-}
-
-function drawWaveLine(baseline, color, valueAt) {
-  context.strokeStyle = color;
-  context.lineWidth = 2;
-  context.beginPath();
-
-  for (let point = 0; point <= 100; point += 1) {
-    const progress = point / 100;
-    const x = 100 + progress * 600;
-    const spatialPhase = progress * Math.PI * 4;
-    const y = baseline - valueAt(spatialPhase) * 10;
-
-    if (point === 0) {
-      context.moveTo(x, y);
-    } else {
-      context.lineTo(x, y);
-    }
-  }
-
-  context.stroke();
-}
-
-function drawWaveGraphs() {
-  const rig = getSelectedRig();
-  const badWave = getBadWave(gameState.selectedRig);
-  const playerWave = getPlayerWave(rig.strengthAngle, rig.timingPosition, CONFIG.maxStrength);
-  const badValueAt = spatialPhase => badWave.amplitude
-    * Math.sin(spatialPhase + badWave.phase);
-  const playerValueAt = spatialPhase => (isChannelBlocked(gameState.selectedRig) ? 0 : playerWave.strength)
-    * Math.sin(spatialPhase + playerWave.phase);
-
-  context.fillStyle = "#132b3b";
-  context.fillRect(15, 500, 760, 55);
-
-  context.fillStyle = "#ff8178";
-  context.font = "13px sans-serif";
-  context.fillText("Bad wave", 22, 515);
-  context.fillStyle = "#78b7ff";
-  context.fillText("Your wave", 22, 533);
-  context.fillStyle = "#f4f1de";
-  context.fillText("Sum wave", 22, 551);
-
-  drawWaveLine(511, "#ff675e", badValueAt);
-  drawWaveLine(529, "#58a6ff", playerValueAt);
-  drawWaveLine(547, "#f4f1de", spatialPhase => badValueAt(spatialPhase) + playerValueAt(spatialPhase));
-}
 
 function update(deltaSeconds) {
   gameState.animationSeconds += deltaSeconds;
@@ -710,69 +454,31 @@ function update(deltaSeconds) {
     return;
   }
 
-  gameState.elapsedSeconds += deltaSeconds;
-  updateRipples(deltaSeconds);
   const level = getCurrentLevel();
-  updateStorms(deltaSeconds);
-  let totalResidual = 0;
-  gameState.channels.forEach((channel, index) => {
-    const rig = gameState.rigs[index];
-    channel.phase += deltaSeconds * CONFIG.driftSpeed * level.driftScale * (1 + index * 0.04);
-    if (!level.strengthUnlocked) {
-      const matchedStrength = Math.min(CONFIG.maxStrength, channel.amplitude) / CONFIG.maxStrength;
-      rig.strengthAngle = Math.acos(matchedStrength);
-    }
+  gameState.elapsedSeconds += deltaSeconds;
+  gameState.pressure = Math.max(
+    GAMEPLAY_CONFIG.pressure.start,
+    gameState.pressure - level.pressureVentPerSecond * deltaSeconds
+  );
+  updateRipples(deltaSeconds);
+  gameState.remainingSeconds = Math.max(0, level.durationSeconds - gameState.elapsedSeconds);
 
-    const badWave = getBadWave(index);
-    channel.residual = calculateResidual(
-      badWave.amplitude,
-      badWave.phase,
-      rig.strengthAngle,
-      rig.timingPosition,
-      isChannelBlocked(index) ? 0 : CONFIG.maxStrength
-    );
-    channel.failingSeconds = channel.residual > 0.45
-      ? channel.failingSeconds + deltaSeconds
-      : 0;
-    totalResidual += channel.residual;
-  });
-  gameState.residual = getSelectedChannel().residual;
-  gameState.pressure = Math.max(0, Math.min(100,
-    gameState.pressure + totalResidual * CONFIG.k * deltaSeconds - CONFIG.relief * deltaSeconds
-  ));
-  gameState.remainingSeconds = Math.max(0, gameState.remainingSeconds - deltaSeconds);
-
-  const allChannelsBlocked = gameState.storms.length >= level.channelCount
-    && Array.from({ length: level.channelCount }, (_, index) => isChannelBlocked(index)).every(Boolean);
-  if (allChannelsBlocked && gameState.pressure >= level.redline * 0.75) {
+  if (gameState.pressure > GAMEPLAY_CONFIG.pressure.redline) {
     gameState.phase = "lost";
-    gameState.endReason = "Storms closed the route while Pressure was high.";
-  } else if (gameState.pressure >= level.redline) {
-    gameState.phase = "lost";
-    gameState.endReason = "Pressure crossed the danger line.";
+    gameState.endReason = "Pressure rose above the 40% redline.";
   } else if (gameState.remainingSeconds <= 0) {
     gameState.phase = "won";
-    gameState.endReason = "You kept Pressure below the line!";
+    gameState.endReason = "You kept Pressure below redline for one minute.";
   }
-}
-
-function calculateResidual(badAmplitude, badPhase, dialAngle, timingPosition, maxStrength) {
-  const playerWave = getPlayerWave(dialAngle, timingPosition, maxStrength);
-  const sumReal = badAmplitude * Math.cos(badPhase) + playerWave.strength * Math.cos(playerWave.phase);
-  const sumImaginary = badAmplitude * Math.sin(badPhase) + playerWave.strength * Math.sin(playerWave.phase);
-
-  return Math.sqrt(sumReal * sumReal + sumImaginary * sumImaginary);
-}
-
-function getPlayerWave(dialAngle, timingPosition, maxStrength) {
-  return {
-    strength: maxStrength * Math.abs(Math.cos(dialAngle)),
-    phase: 2 * Math.PI * timingPosition + Math.PI,
-  };
 }
 
 function handleKeyDown(event) {
   const key = event.key.toLowerCase();
+
+  if (key === "r") {
+    restartLevel();
+    return;
+  }
 
   if (gameState.phase === "preference") {
     if (key === "enter") {
@@ -797,34 +503,24 @@ function handleKeyDown(event) {
     return;
   }
 
-  if (key === "r") {
+  if (gameState.phase === "lost" && (key === " " || key === "space")) {
     restartLevel();
     return;
   }
 
   if (gameState.phase !== "playing") {
-    if (key === "enter") {
-      if (gameState.phase === "won" && gameState.levelIndex < LEVELS.length - 1) {
+    if (key === "enter" && gameState.phase === "won"
+      && gameState.levelIndex < GAMEPLAY_CONFIG.levels.length - 1) {
         gameState.levelIndex += 1;
-      }
-      restartLevel();
+        restartLevel();
     }
     return;
   }
 
-  if (/^[1-5]$/.test(key)) {
-    const rigIndex = Number(key) - 1;
-    if (rigIndex < getCurrentLevel().channelCount) {
-      gameState.selectedRig = rigIndex;
-    }
-  } else if (key === "a" || key === "arrowleft") {
+  if (key === "a" || key === "arrowleft") {
     gameState.moverX = clampMoverX(gameState.moverX - GAMEPLAY_CONFIG.mover.keyboardStep);
   } else if (key === "d" || key === "arrowright") {
     gameState.moverX = clampMoverX(gameState.moverX + GAMEPLAY_CONFIG.mover.keyboardStep);
-  } else if (key === "w" || key === "arrowup") {
-    getSelectedRig().timingPosition = Math.min(1, getSelectedRig().timingPosition + 0.02);
-  } else if (key === "s" || key === "arrowdown") {
-    getSelectedRig().timingPosition = Math.max(0, getSelectedRig().timingPosition - 0.02);
   }
 }
 
@@ -839,16 +535,12 @@ function draw() {
   context.font = "18px sans-serif";
   context.fillText(`Elapsed: ${gameState.elapsedSeconds.toFixed(1)} seconds`, 560, 80);
   context.fillText(`Level ${gameState.levelIndex + 1}: ${getCurrentLevel().name}`, 24, 195);
-  context.fillText(`Rig ${gameState.selectedRig + 1} / ${getCurrentLevel().channelCount}`, 24, 216);
 
   drawPressureGauge();
   drawInstructions();
   drawChannels();
   drawRipples();
   drawMover();
-  drawStorms();
-  drawWaveGraphs();
-  drawFlashMessage();
   context.fillStyle = "#f4f1de";
   context.font = "16px sans-serif";
   context.fillText(`Time ${Math.ceil(gameState.remainingSeconds)}s`, 560, 102);
@@ -870,6 +562,5 @@ function gameLoop(frameTime) {
 
 canvas.addEventListener("click", handleCanvasClick);
 canvas.addEventListener("pointermove", handlePointerMove);
-canvas.addEventListener("wheel", handleWheel, { passive: false });
 document.addEventListener("keydown", handleKeyDown);
 requestAnimationFrame(gameLoop);
