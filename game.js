@@ -112,6 +112,28 @@ function getSelectedChannel() {
   return gameState.channels[gameState.selectedRig];
 }
 
+function getBadWave(channelIndex) {
+  const channel = gameState.channels[channelIndex];
+  let real = channel.amplitude * Math.cos(channel.phase);
+  let imaginary = channel.amplitude * Math.sin(channel.phase);
+  const leakage = getCurrentLevel().leakage;
+
+  if (leakage > 0) {
+    for (const neighborIndex of [channelIndex - 1, channelIndex + 1]) {
+      const neighbor = gameState.channels[neighborIndex];
+      if (neighbor) {
+        real += leakage * neighbor.amplitude * Math.cos(neighbor.phase);
+        imaginary += leakage * neighbor.amplitude * Math.sin(neighbor.phase);
+      }
+    }
+  }
+
+  return {
+    amplitude: Math.sqrt(real * real + imaginary * imaginary),
+    phase: Math.atan2(imaginary, real),
+  };
+}
+
 gameState.rigs = createRigs(getCurrentLevel());
 gameState.channels = createChannels(getCurrentLevel());
 
@@ -258,7 +280,7 @@ function drawRig() {
   }
 
   if (hintAlpha > 0) {
-    const hintPosition = ((channel.phase / (2 * Math.PI)) % 1 + 1) % 1;
+    const hintPosition = ((getBadWave(gameState.selectedRig).phase / (2 * Math.PI)) % 1 + 1) % 1;
     const hintX = sliderStart + hintPosition * (sliderEnd - sliderStart);
     context.globalAlpha = hintAlpha;
     context.strokeStyle = "rgba(244, 241, 222, 0.65)";
@@ -528,10 +550,10 @@ function drawWaveLine(baseline, color, valueAt) {
 
 function drawWaveGraphs() {
   const rig = getSelectedRig();
-  const channel = getSelectedChannel();
+  const badWave = getBadWave(gameState.selectedRig);
   const playerWave = getPlayerWave(rig.strengthAngle, rig.timingPosition, CONFIG.maxStrength);
-  const badValueAt = spatialPhase => channel.amplitude
-    * Math.sin(spatialPhase + channel.phase);
+  const badValueAt = spatialPhase => badWave.amplitude
+    * Math.sin(spatialPhase + badWave.phase);
   const playerValueAt = spatialPhase => (isChannelBlocked(gameState.selectedRig) ? 0 : playerWave.strength)
     * Math.sin(spatialPhase + playerWave.phase);
 
@@ -569,9 +591,10 @@ function update(deltaSeconds) {
       rig.strengthAngle = Math.acos(matchedStrength);
     }
 
+    const badWave = getBadWave(index);
     channel.residual = calculateResidual(
-      channel.amplitude,
-      channel.phase,
+      badWave.amplitude,
+      badWave.phase,
       rig.strengthAngle,
       rig.timingPosition,
       isChannelBlocked(index) ? 0 : CONFIG.maxStrength
