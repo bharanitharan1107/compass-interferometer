@@ -10,6 +10,9 @@ const gameState = {
   badWaveAmplitude: 0.65,
   residual: 0,
   pressure: 0,
+  remainingSeconds: 45,
+  phase: "playing",
+  endReason: "",
 };
 
 let lastFrameTime = null;
@@ -139,6 +142,24 @@ function drawPressureGauge() {
   context.fillText("DANGER", dangerX, y + height + 16);
 }
 
+function drawEndOverlay() {
+  if (gameState.phase === "playing") {
+    return;
+  }
+
+  context.fillStyle = "rgba(4, 12, 20, 0.82)";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = gameState.phase === "won" ? "#62d68b" : "#ff8178";
+  context.textAlign = "center";
+  context.font = "bold 38px sans-serif";
+  context.fillText(gameState.phase === "won" ? "Route clear!" : "Route lost", canvas.width / 2, 245);
+  context.fillStyle = "#f4f1de";
+  context.font = "20px sans-serif";
+  context.fillText(gameState.endReason, canvas.width / 2, 290);
+  context.fillText("Press Enter to sail again", canvas.width / 2, 345);
+  context.textAlign = "left";
+}
+
 function drawWaveLine(baseline, color, valueAt) {
   context.strokeStyle = color;
   context.lineWidth = 2;
@@ -184,6 +205,10 @@ function drawWaveGraphs() {
 }
 
 function update(deltaSeconds) {
+  if (gameState.phase !== "playing") {
+    return;
+  }
+
   gameState.elapsedSeconds += deltaSeconds;
   gameState.badWavePhase += deltaSeconds * 0.8;
   gameState.residual = calculateResidual(
@@ -193,6 +218,18 @@ function update(deltaSeconds) {
     gameState.timingPosition,
     1
   );
+  gameState.pressure = Math.max(0, Math.min(100,
+    gameState.pressure + gameState.residual * 0.8 * deltaSeconds - 0.05 * deltaSeconds
+  ));
+  gameState.remainingSeconds = Math.max(0, gameState.remainingSeconds - deltaSeconds);
+
+  if (gameState.pressure >= PRESSURE_DANGER_LINE) {
+    gameState.phase = "lost";
+    gameState.endReason = "Pressure crossed the danger line.";
+  } else if (gameState.remainingSeconds <= 0) {
+    gameState.phase = "won";
+    gameState.endReason = "You kept Pressure below the line!";
+  }
 }
 
 function calculateResidual(badAmplitude, badPhase, dialAngle, timingPosition, maxStrength) {
@@ -212,6 +249,17 @@ function getPlayerWave(dialAngle, timingPosition, maxStrength) {
 
 function handleKeyDown(event) {
   const key = event.key.toLowerCase();
+
+  if (gameState.phase !== "playing") {
+    if (key === "enter") {
+      gameState.pressure = 0;
+      gameState.elapsedSeconds = 0;
+      gameState.remainingSeconds = 45;
+      gameState.phase = "playing";
+      gameState.endReason = "";
+    }
+    return;
+  }
 
   if (key === "a") {
     gameState.strengthAngle -= 0.12;
@@ -239,6 +287,10 @@ function draw() {
   drawChannels();
   drawRig();
   drawWaveGraphs();
+  context.fillStyle = "#f4f1de";
+  context.font = "16px sans-serif";
+  context.fillText(`Time ${Math.ceil(gameState.remainingSeconds)}s`, 560, 102);
+  drawEndOverlay();
 }
 
 function gameLoop(frameTime) {
