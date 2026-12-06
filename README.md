@@ -1,47 +1,52 @@
 # Azimuth Needle
 
-Azimuth Needle is a single-screen browser game about keeping a ship safe on a sea chart. Destructive waves travel through narrow channels and raise Pressure. Tune your own wave to cancel them, then keep Pressure below the red danger line until the route timer ends.
+Azimuth Needle is a single-screen Canvas game about operating an interferometer on a sea chart. Guide a white splitter along one narrow channel to cancel falling ripples before they leak Pressure into the ship's route.
 
 ## Run the game
 
-Open `index.html` in a modern browser. No install, build step, framework, or external asset is needed.
+Open `index.html` in a modern browser. The game uses plain HTML, CSS, and JavaScript with no dependencies, build step, or external assets.
 
-## Start playing
+## How to play in 30 seconds
 
-At the start, choose **Enter** to see the illustrated three-screen lesson or **S** to skip straight to Calm Chart. In the lesson, press **Enter** to advance or **S** to skip. The controls are also shown along the bottom of the screen.
+1. Press **Enter** on the level briefing.
+2. Watch each ripple fall toward the white bar. Move the bar underneath a ripple as it crosses the bar's line to cancel it.
+3. Any ripple that passes uncancelled adds **10% Pressure**. Pressure vents slowly, but going above **40%** fails the level.
+4. Keep Pressure at or below the redline for the full **60 seconds**. Moving uses Energy; it refills while you play. Storms briefly make ripples faster and more erratic.
+
+The first level shows a short hint for its first 12 seconds. The pressure gauge shows the safe, warning, and red zones; the event banners confirm cancellations, leaks, and storms.
 
 ## Controls
 
 | Input | Action |
 | --- | --- |
-| `1`-`5` or click a channel | Select that rig |
-| `A` / `D` or mouse wheel | Turn the Strength dial |
-| `W` / `S` or `Up` / `Down` | Move the Timing slider |
-| `R` | Restart the current level immediately |
-| `Enter` | Continue to the next level after a win, or retry after a loss |
+| Mouse over the channel | Move the splitter toward the pointer |
+| `Left` / `Right` or `A` / `D` | Move the splitter |
+| `R` | Instantly restart the current level |
+| `Enter` | Begin a level briefing, continue after a clear, or start again after the final card |
+| `Space` or click | Retry the same level after failure |
 
-Level 1 automatically matches wave strength, so only the Timing slider is active there. Strength control unlocks in Level 2.
+The controls remain visible along the bottom of the screen.
 
-## Goal and feedback
+## Levels
 
-Keep Pressure below the red marker until the timer reaches zero. If Pressure reaches the danger line, the route is lost. A storm can also block a channel; select a free rig to keep working. If storms block the whole route while Pressure is high, the route closes.
+All levels last 60 seconds. Ripples sway inside the channel; every five seconds, their speed and spawn rate increase, up to Intensity 8. Each storm has a 1.6-second warning followed by five seconds of wider sway and 25% faster movement.
 
-For the selected channel, the chart displays the red bad wave, the blue player wave, and their white sum wave. Flatten the white line to reduce the channel's residual and Pressure. Channel borders turn red when the residual is high, yellow when it is close, and green when the waves are nearly cancelled.
+| Level | Speed (px/s) | Spawn interval (s) | Sway / storm sway (px) | Large ripples | Small / large radius (px) | First storm / gap (s) | Pressure vent (%/s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Light Storms | 60 | 2.2-3.4 | 24 / 40 | 0% | 12 / 17 | 16 / 16 | 2.0 |
+| Declination Storms | 75 | 1.8-3.0 | 34 / 55 | 20% | 9 / 14 | 13 / 13 | 1.8 |
+| Core Surge | 90 | 1.5-2.6 | 44 / 70 | 30% | 6 / 11 | 10 / 10 | 1.8 |
 
-## Charts
+## Tuning or adding a level
 
-1. **Calm Chart** - one channel, slow drift, automatic strength matching, an always-visible timing hint, 45 seconds, and a Pressure limit of 100.
-2. **Storm Lanes** - three channels, both controls, hints after three seconds of struggling, and storms about every 15 seconds. Survive 75 seconds with Pressure below 90.
-3. **Cartographer's Gauntlet** - five channels, fast drift, no hints, overlapping storms about every 8 seconds, and neighboring channels leaking waves into one another. Survive 100 seconds with Pressure below 80.
+Gameplay values live together in the `GAMEPLAY_CONFIG` object near the top of `game.js`. Change shared settings there for the channel, splitter, pressure gauge, Energy, intensity, storms, hint, and event messages. Each entry in `GAMEPLAY_CONFIG.levels` controls one level's name, objectives, 60-second duration, ripple speed and spawn interval, sway, ripple sizes, storm schedule, and Pressure vent rate.
+
+To add a level, add another object to `GAMEPLAY_CONFIG.levels` with the same fields as the existing entries. The intro, timer, storm schedule, and level transitions read from this array. Keep `firstStormSeconds` and `stormGapSeconds` aligned if the first-storm/gap tuning should use one interval, as the current levels do.
+
+The Energy tuning uses a 220 px/s mover, a cost of 0.12 Energy per pixel moved, 20 Energy restored per second, and 30% movement speed while empty. These values are shared settings and can be adjusted in `GAMEPLAY_CONFIG.energy` and `GAMEPLAY_CONFIG.mover`.
 
 ## Technical notes
 
-The on-screen **Strength dial** is the azimuth needle angle `theta`. The emitted wave strength is `a = maxStrength * abs(cos(theta))`.
+The original technical term for the falling destructive wave is a **Bad wave**. Its horizontal position follows `x = baseX + sin(age * 2.2 + phase) * swayAmplitude`, clamped to the channel. The splitter cancels it when `abs(ripple.x - splitter.x) < 18 + ripple radius` at the crossing. Every uncancelled crossing adds exactly 10 Pressure; Pressure then vents at the current level's configured rate. The gauge spans 0-50%, with green through 25%, amber through 40%, and red above the 40% redline.
 
-The **Timing slider** is the wave-splitter position `p` from 0 to 1. It sets player phase to `psi = 2 * PI * p + PI`.
-
-The **Bad wave** is the destructive ripple, represented in code as a drifting phasor `{A, phi}`. The residual is the magnitude of the bad-wave phasor plus the player-wave phasor; zero means perfect cancellation. Each frame, Pressure changes by `sum(residuals) * k * dt - relief * dt`, clamped to 0 through 100.
-
-The **Storm** is the declination storm. It blocks its channel's rig output while active. In the Gauntlet, each bad-wave phasor also receives a small contribution from its neighboring channels.
-
-Shared physics constants (`k`, relief, maximum strength, and drift speed) are in `CONFIG`; chart-specific settings are in the `LEVELS` array in `game.js`.
+The game loop and rendering remain in `game.js`; `index.html` and `style.css` provide the page and responsive canvas. No frameworks, build tools, or external artwork are used.
