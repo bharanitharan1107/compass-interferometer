@@ -160,6 +160,19 @@ function drawEndOverlay() {
   context.textAlign = "left";
 }
 
+function restartLevel() {
+  gameState.elapsedSeconds = 0;
+  gameState.selectedRig = 0;
+  gameState.strengthAngle = Math.PI / 2;
+  gameState.timingPosition = 0.5;
+  gameState.badWavePhase = 0;
+  gameState.residual = 0;
+  gameState.pressure = 0;
+  gameState.remainingSeconds = 45;
+  gameState.phase = "playing";
+  gameState.endReason = "";
+}
+
 function drawWaveLine(baseline, color, valueAt) {
   context.strokeStyle = color;
   context.lineWidth = 2;
@@ -250,13 +263,14 @@ function getPlayerWave(dialAngle, timingPosition, maxStrength) {
 function handleKeyDown(event) {
   const key = event.key.toLowerCase();
 
+  if (key === "r") {
+    restartLevel();
+    return;
+  }
+
   if (gameState.phase !== "playing") {
     if (key === "enter") {
-      gameState.pressure = 0;
-      gameState.elapsedSeconds = 0;
-      gameState.remainingSeconds = 45;
-      gameState.phase = "playing";
-      gameState.endReason = "";
+      restartLevel();
     }
     return;
   }
