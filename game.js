@@ -733,6 +733,13 @@ function handleKeyUp(event) {
   }
 }
 
+function handleInputBlur() {
+  gameState.moveDirection = 0;
+  gameState.moveLeftHeld = false;
+  gameState.moveRightHeld = false;
+  gameState.targetMoverX = gameState.moverX;
+}
+
 function draw() {
   context.fillStyle = "#102235";
   context.fillRect(0, 0, canvas.width, canvas.height);
@@ -776,4 +783,5 @@ canvas.addEventListener("click", handleCanvasClick);
 canvas.addEventListener("pointermove", handlePointerMove);
 document.addEventListener("keydown", handleKeyDown);
 document.addEventListener("keyup", handleKeyUp);
+window.addEventListener("blur", handleInputBlur);
 requestAnimationFrame(gameLoop);
