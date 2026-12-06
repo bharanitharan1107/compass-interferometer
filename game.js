@@ -6,6 +6,7 @@ const gameState = {
   selectedRig: 0,
   strengthAngle: Math.PI / 2,
   timingPosition: 0.5,
+  badWavePhase: 0,
 };
 
 let lastFrameTime = null;
@@ -94,8 +95,31 @@ function drawRig() {
   context.stroke();
 }
 
+function drawBadWave() {
+  const baseline = channelYs[gameState.selectedRig] + 36;
+
+  context.strokeStyle = "#ff675e";
+  context.lineWidth = 3;
+  context.beginPath();
+
+  for (let point = 0; point <= 100; point += 1) {
+    const progress = point / 100;
+    const x = 100 + progress * 600;
+    const y = baseline + Math.sin(progress * Math.PI * 4 + gameState.badWavePhase) * 16;
+
+    if (point === 0) {
+      context.moveTo(x, y);
+    } else {
+      context.lineTo(x, y);
+    }
+  }
+
+  context.stroke();
+}
+
 function update(deltaSeconds) {
   gameState.elapsedSeconds += deltaSeconds;
+  gameState.badWavePhase += deltaSeconds * 0.8;
 }
 
 function handleKeyDown(event) {
@@ -117,6 +141,7 @@ function draw() {
   context.fillRect(0, 0, canvas.width, canvas.height);
 
   drawChannels();
+  drawBadWave();
   drawRig();
 
   context.fillStyle = "#f4f1de";
