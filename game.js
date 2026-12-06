@@ -98,6 +98,16 @@ function update(deltaSeconds) {
   gameState.elapsedSeconds += deltaSeconds;
 }
 
+function handleKeyDown(event) {
+  const key = event.key.toLowerCase();
+
+  if (key === "a") {
+    gameState.strengthAngle -= 0.12;
+  } else if (key === "d") {
+    gameState.strengthAngle += 0.12;
+  }
+}
+
 function draw() {
   context.fillStyle = "#102235";
   context.fillRect(0, 0, canvas.width, canvas.height);
@@ -125,4 +135,5 @@ function gameLoop(frameTime) {
   requestAnimationFrame(gameLoop);
 }
 
+document.addEventListener("keydown", handleKeyDown);
 requestAnimationFrame(gameLoop);
