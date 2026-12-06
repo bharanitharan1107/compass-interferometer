@@ -141,6 +141,8 @@ const gameState = {
   moverX: (GAMEPLAY_CONFIG.channel.left + GAMEPLAY_CONFIG.channel.right) / 2,
   targetMoverX: (GAMEPLAY_CONFIG.channel.left + GAMEPLAY_CONFIG.channel.right) / 2,
   moveDirection: 0,
+  moveLeftHeld: false,
+  moveRightHeld: false,
   pressure: GAMEPLAY_CONFIG.pressure.start,
   energy: GAMEPLAY_CONFIG.energy.start,
   stormPhase: "idle",
@@ -476,6 +478,8 @@ function restartLevel() {
   gameState.moverX = (GAMEPLAY_CONFIG.channel.left + GAMEPLAY_CONFIG.channel.right) / 2;
   gameState.targetMoverX = gameState.moverX;
   gameState.moveDirection = 0;
+  gameState.moveLeftHeld = false;
+  gameState.moveRightHeld = false;
   gameState.ripples = [];
   gameState.nextRippleSpawnAt = 0;
   gameState.pressure = GAMEPLAY_CONFIG.pressure.start;
@@ -520,6 +524,8 @@ function handlePointerMove(event) {
     && pointerY >= channel.top && pointerY <= channel.bottom) {
     gameState.targetMoverX = clampMoverX(pointerX);
     gameState.moveDirection = 0;
+    gameState.moveLeftHeld = false;
+    gameState.moveRightHeld = false;
   }
 }
 
@@ -544,6 +550,10 @@ function updateMover(deltaSeconds) {
         - movedDistance * energy.moveCostPerPixel
     )
   );
+}
+
+function updateMoveDirection() {
+  gameState.moveDirection = Number(gameState.moveRightHeld) - Number(gameState.moveLeftHeld);
 }
 
 function updateStorms(deltaSeconds) {
@@ -627,9 +637,17 @@ function handleKeyDown(event) {
   }
 
   if (key === "a" || key === "arrowleft") {
-    gameState.moveDirection = -1;
+    gameState.moveLeftHeld = true;
+    updateMoveDirection();
+    if (key === "arrowleft") {
+      event.preventDefault();
+    }
   } else if (key === "d" || key === "arrowright") {
-    gameState.moveDirection = 1;
+    gameState.moveRightHeld = true;
+    updateMoveDirection();
+    if (key === "arrowright") {
+      event.preventDefault();
+    }
   }
 }
 
@@ -650,10 +668,18 @@ function continueAfterClear() {
 
 function handleKeyUp(event) {
   const key = event.key.toLowerCase();
-  if ((key === "a" || key === "arrowleft") && gameState.moveDirection < 0) {
-    gameState.moveDirection = 0;
-  } else if ((key === "d" || key === "arrowright") && gameState.moveDirection > 0) {
-    gameState.moveDirection = 0;
+  if (key === "a" || key === "arrowleft") {
+    gameState.moveLeftHeld = false;
+    updateMoveDirection();
+    if (key === "arrowleft") {
+      event.preventDefault();
+    }
+  } else if (key === "d" || key === "arrowright") {
+    gameState.moveRightHeld = false;
+    updateMoveDirection();
+    if (key === "arrowright") {
+      event.preventDefault();
+    }
   }
 }
 
