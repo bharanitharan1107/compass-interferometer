@@ -53,7 +53,11 @@ const GAMEPLAY_CONFIG = {
   },
   hint: {
     firstLevelSeconds: 12,
-    firstLevelText: "Slide the white bar under each ripple to cancel it.",
+    firstLevelLines: ["Slide the white bar", "under each ripple", "to cancel it."],
+    left: 24,
+    top: 235,
+    lineSpacing: 20,
+    fontSize: 15,
   },
   storm: {
     warningSeconds: 1.6,
@@ -391,8 +395,14 @@ function drawInstructions() {
     return;
   }
   context.fillStyle = "#f4f1de";
-  context.font = "bold 18px sans-serif";
-  context.fillText(GAMEPLAY_CONFIG.hint.firstLevelText, 24, 235);
+  context.font = `bold ${GAMEPLAY_CONFIG.hint.fontSize}px sans-serif`;
+  GAMEPLAY_CONFIG.hint.firstLevelLines.forEach((line, index) => {
+    context.fillText(
+      line,
+      GAMEPLAY_CONFIG.hint.left,
+      GAMEPLAY_CONFIG.hint.top + index * GAMEPLAY_CONFIG.hint.lineSpacing
+    );
+  });
 }
 
 function drawStormBanner() {
