@@ -46,6 +46,7 @@ const LEVELS = [
 
 const gameState = {
   elapsedSeconds: 0,
+  animationSeconds: 0,
   levelIndex: 0,
   selectedRig: 0,
   strengthAngle: Math.PI / 2,
@@ -55,7 +56,8 @@ const gameState = {
   residual: 0,
   pressure: 0,
   remainingSeconds: LEVELS[0].duration,
-  phase: "playing",
+  phase: "preference",
+  tutorialStep: 0,
   endReason: "",
 };
 
@@ -217,7 +219,7 @@ function drawPressureGauge() {
 }
 
 function drawEndOverlay() {
-  if (gameState.phase === "playing") {
+  if (gameState.phase !== "won" && gameState.phase !== "lost") {
     return;
   }
 
@@ -231,6 +233,93 @@ function drawEndOverlay() {
   context.font = "20px sans-serif";
   context.fillText(gameState.endReason, canvas.width / 2, 290);
   context.fillText("Press Enter to sail again", canvas.width / 2, 345);
+  context.textAlign = "left";
+}
+
+function drawMiniWaveLine(startX, endX, baseline, color, amplitude, phase) {
+  context.strokeStyle = color;
+  context.lineWidth = 3;
+  context.beginPath();
+
+  for (let point = 0; point <= 80; point += 1) {
+    const progress = point / 80;
+    const x = startX + progress * (endX - startX);
+    const y = baseline - Math.sin(progress * Math.PI * 4 + phase) * amplitude;
+
+    if (point === 0) {
+      context.moveTo(x, y);
+    } else {
+      context.lineTo(x, y);
+    }
+  }
+
+  context.stroke();
+}
+
+function drawIntroScreens() {
+  if (gameState.phase !== "preference" && gameState.phase !== "tutorial") {
+    return;
+  }
+
+  context.fillStyle = "rgba(4, 12, 20, 0.94)";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.textAlign = "center";
+  context.fillStyle = "#f4f1de";
+
+  if (gameState.phase === "preference") {
+    context.font = "bold 36px sans-serif";
+    context.fillText("Azimuth Needle", canvas.width / 2, 170);
+    context.font = "22px sans-serif";
+    context.fillText("What do you want to do first?", canvas.width / 2, 235);
+    context.font = "18px sans-serif";
+    context.fillText("Enter: See the 3-step lesson", canvas.width / 2, 300);
+    context.fillText("S: Skip the lesson and play", canvas.width / 2, 338);
+    drawMiniWaveLine(230, 570, 425, "#ff675e", 20, gameState.animationSeconds * 2);
+  } else {
+    const lessons = [
+      "Red waves hurt the ship. They raise Pressure.",
+      "Match the red wave with your blue wave to cancel it.",
+      "Keep Pressure under the red line until the timer ends.",
+    ];
+    const lesson = lessons[gameState.tutorialStep];
+
+    context.font = "bold 22px sans-serif";
+    context.fillText(`Lesson ${gameState.tutorialStep + 1} of 3`, canvas.width / 2, 145);
+    context.font = "20px sans-serif";
+    context.fillText(lesson, canvas.width / 2, 205);
+
+    const phase = gameState.animationSeconds * 2;
+    if (gameState.tutorialStep === 0) {
+      drawMiniWaveLine(230, 570, 350, "#ff675e", 24, phase);
+      context.fillStyle = "#ff675e";
+      context.fillRect(270, 405, 260 * Math.min(1, (Math.sin(phase) + 1) / 2), 18);
+      context.strokeStyle = "#f4f1de";
+      context.strokeRect(270, 405, 260, 18);
+    } else if (gameState.tutorialStep === 1) {
+      drawMiniWaveLine(230, 570, 300, "#ff675e", 22, phase);
+      drawMiniWaveLine(230, 570, 345, "#58a6ff", 22, phase + Math.PI);
+      drawMiniWaveLine(230, 570, 390, "#f4f1de", 22, phase);
+    } else {
+      context.fillStyle = "#263b49";
+      context.fillRect(250, 320, 300, 28);
+      context.fillStyle = "#62d68b";
+      context.fillRect(250, 320, 180, 28);
+      context.fillStyle = "#ff675e";
+      context.fillRect(490, 320, 60, 28);
+      context.fillStyle = "#f4f1de";
+      context.fillRect(490, 310, 3, 48);
+      context.font = "16px sans-serif";
+      context.fillText("Pressure", 400, 375);
+      context.fillText("DANGER", 520, 375);
+      context.fillText(`Timer: ${Math.ceil(45 - (gameState.animationSeconds % 45))}s`, 400, 435);
+    }
+
+    context.fillStyle = "#d7e4dc";
+    context.font = "16px sans-serif";
+    context.fillText("Enter: Next", canvas.width / 2, 485);
+    context.fillText("S: Skip lesson", canvas.width / 2, 515);
+  }
+
   context.textAlign = "left";
 }
 
@@ -311,6 +400,7 @@ function drawWaveGraphs() {
 }
 
 function update(deltaSeconds) {
+  gameState.animationSeconds += deltaSeconds;
   if (gameState.phase !== "playing") {
     return;
   }
@@ -360,6 +450,29 @@ function getPlayerWave(dialAngle, timingPosition, maxStrength) {
 
 function handleKeyDown(event) {
   const key = event.key.toLowerCase();
+
+  if (gameState.phase === "preference") {
+    if (key === "enter") {
+      gameState.phase = "tutorial";
+      gameState.tutorialStep = 0;
+    } else if (key === "s") {
+      gameState.phase = "playing";
+    }
+    return;
+  }
+
+  if (gameState.phase === "tutorial") {
+    if (key === "enter") {
+      if (gameState.tutorialStep < 2) {
+        gameState.tutorialStep += 1;
+      } else {
+        gameState.phase = "playing";
+      }
+    } else if (key === "s") {
+      gameState.phase = "playing";
+    }
+    return;
+  }
 
   if (key === "r") {
     restartLevel();
@@ -412,6 +525,7 @@ function draw() {
   context.font = "16px sans-serif";
   context.fillText(`Time ${Math.ceil(gameState.remainingSeconds)}s`, 560, 102);
   drawEndOverlay();
+  drawIntroScreens();
   drawControlsStrip();
 }
 
