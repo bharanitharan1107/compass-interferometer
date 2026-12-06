@@ -105,6 +105,10 @@ function handleKeyDown(event) {
     gameState.strengthAngle -= 0.12;
   } else if (key === "d") {
     gameState.strengthAngle += 0.12;
+  } else if (key === "w" || key === "arrowup") {
+    gameState.timingPosition = Math.min(1, gameState.timingPosition + 0.02);
+  } else if (key === "s" || key === "arrowdown") {
+    gameState.timingPosition = Math.max(0, gameState.timingPosition - 0.02);
   }
 }
 
