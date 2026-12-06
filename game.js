@@ -436,9 +436,10 @@ function drawStormBanner() {
   }
 
   const banner = GAMEPLAY_CONFIG.storm.banner;
-  const text = gameState.stormPhase === "warning"
+  const phaseLabel = gameState.stormPhase === "warning"
     ? "STORM INCOMING"
     : "DECLINATION STORM ACTIVE";
+  const text = `${phaseLabel} ${gameState.stormRemainingSeconds.toFixed(1)}s`;
   context.fillStyle = gameState.stormPhase === "warning" ? "#8f6030" : "#7f3b39";
   context.fillRect((canvas.width - banner.width) / 2, banner.top, banner.width, banner.height);
   context.fillStyle = "#f4f1de";
