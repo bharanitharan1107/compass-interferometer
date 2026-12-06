@@ -298,7 +298,7 @@ function updateRipples(deltaSeconds) {
         return false;
       }
       gameState.pressure += GAMEPLAY_CONFIG.pressure.leakPerRipple;
-      gameState.eventMessage = "LEAKED RIPPLE: +10% PRESSURE";
+      gameState.eventMessage = `LEAKED RIPPLE: +${GAMEPLAY_CONFIG.pressure.leakPerRipple}% PRESSURE`;
       gameState.eventType = "leak";
       gameState.eventRemainingSeconds = GAMEPLAY_CONFIG.eventFeedback.durationSeconds;
     }
@@ -363,9 +363,17 @@ function drawPressureGauge() {
   );
   context.font = `${gauge.scaleFontSize}px sans-serif`;
   context.textAlign = "center";
-  context.fillText("0%", gauge.left, gauge.top + gauge.height + gauge.scaleLabelOffset);
-  context.fillText("25%", gauge.left + greenWidth, gauge.top + gauge.height + gauge.scaleLabelOffset);
-  context.fillText("50%", gauge.left + gauge.width, gauge.top + gauge.height + gauge.scaleLabelOffset);
+  context.fillText(`${pressure.start}%`, gauge.left, gauge.top + gauge.height + gauge.scaleLabelOffset);
+  context.fillText(
+    `${pressure.greenMaximum}%`,
+    gauge.left + greenWidth,
+    gauge.top + gauge.height + gauge.scaleLabelOffset
+  );
+  context.fillText(
+    `${pressure.gaugeMaximum}%`,
+    gauge.left + gauge.width,
+    gauge.top + gauge.height + gauge.scaleLabelOffset
+  );
   context.font = "12px sans-serif";
   context.fillText(
     `REDLINE ${pressure.redline}%`,
@@ -431,7 +439,7 @@ function drawPhaseOverlay() {
     const title = gameState.phase === "lost"
       ? "Level failed"
       : gameState.phase === "final"
-        ? "All 3 levels cleared"
+        ? `All ${GAMEPLAY_CONFIG.levels.length} levels cleared`
         : "Level cleared";
     const prompt = gameState.phase === "lost"
       ? "Press Space, R, or click to retry this level"
@@ -641,10 +649,10 @@ function update(deltaSeconds) {
 
   if (gameState.pressure > GAMEPLAY_CONFIG.pressure.redline) {
     gameState.phase = "lost";
-    gameState.endReason = "Pressure rose above the 40% redline.";
+    gameState.endReason = `Pressure rose above the ${GAMEPLAY_CONFIG.pressure.redline}% redline.`;
   } else if (gameState.remainingSeconds <= 0) {
     gameState.phase = "won";
-    gameState.endReason = "You kept Pressure below redline for one minute.";
+    gameState.endReason = "You kept Pressure below redline for the full route.";
   }
 }
 
@@ -704,7 +712,7 @@ function continueAfterClear() {
     showLevelIntro();
   } else {
     gameState.phase = "final";
-    gameState.endReason = "Every route stayed below redline for the full minute.";
+    gameState.endReason = "Every route stayed below redline for its full timer.";
   }
 }
 
