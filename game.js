@@ -7,6 +7,8 @@ const gameState = {
   strengthAngle: Math.PI / 2,
   timingPosition: 0.5,
   badWavePhase: 0,
+  badWaveAmplitude: 0.65,
+  residual: 0,
 };
 
 let lastFrameTime = null;
@@ -120,6 +122,22 @@ function drawBadWave() {
 function update(deltaSeconds) {
   gameState.elapsedSeconds += deltaSeconds;
   gameState.badWavePhase += deltaSeconds * 0.8;
+  gameState.residual = calculateResidual(
+    gameState.badWaveAmplitude,
+    gameState.badWavePhase,
+    gameState.strengthAngle,
+    gameState.timingPosition,
+    1
+  );
+}
+
+function calculateResidual(badAmplitude, badPhase, dialAngle, timingPosition, maxStrength) {
+  const playerStrength = maxStrength * Math.abs(Math.cos(dialAngle));
+  const playerPhase = 2 * Math.PI * timingPosition + Math.PI;
+  const sumReal = badAmplitude * Math.cos(badPhase) + playerStrength * Math.cos(playerPhase);
+  const sumImaginary = badAmplitude * Math.sin(badPhase) + playerStrength * Math.sin(playerPhase);
+
+  return Math.sqrt(sumReal * sumReal + sumImaginary * sumImaginary);
 }
 
 function handleKeyDown(event) {
