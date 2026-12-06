@@ -54,6 +54,11 @@ const GAMEPLAY_CONFIG = {
     warningSeconds: 1.6,
     activeSeconds: 5,
     speedMultiplier: 1.25,
+    banner: {
+      width: 320,
+      height: 32,
+      top: 470,
+    },
   },
   levels: [
     {
@@ -118,6 +123,9 @@ const gameState = {
   nextRippleSpawnAt: 0,
   moverX: (GAMEPLAY_CONFIG.channel.left + GAMEPLAY_CONFIG.channel.right) / 2,
   pressure: GAMEPLAY_CONFIG.pressure.start,
+  stormPhase: "idle",
+  stormRemainingSeconds: 0,
+  nextStormAt: GAMEPLAY_CONFIG.levels[0].firstStormSeconds,
   remainingSeconds: GAMEPLAY_CONFIG.levels[0].durationSeconds,
   phase: "preference",
   tutorialStep: 0,
@@ -214,6 +222,9 @@ function updateRipples(deltaSeconds) {
   const currentIntensity = getCurrentIntensity();
   const speedMultiplier = 1
     + (currentIntensity - intensity.initialSteps) * intensity.speedIncreasePerStep;
+  const stormSpeedMultiplier = gameState.stormPhase === "active"
+    ? GAMEPLAY_CONFIG.storm.speedMultiplier
+    : 1;
   const spawnRateMultiplier = 1
     + (currentIntensity - intensity.initialSteps) * intensity.spawnRateIncreasePerStep;
 
@@ -228,14 +239,17 @@ function updateRipples(deltaSeconds) {
   gameState.ripples = gameState.ripples.filter(ripple => {
     const previousY = ripple.y;
     ripple.age += deltaSeconds;
-    ripple.speed = ripple.baseSpeed * speedMultiplier;
+    ripple.speed = ripple.baseSpeed * speedMultiplier * stormSpeedMultiplier;
     ripple.y += ripple.speed * deltaSeconds;
     const minimumX = channel.left + ripple.radius;
     const maximumX = channel.right - ripple.radius;
+    const swayAmplitude = gameState.stormPhase === "active"
+      ? level.stormSwayAmplitude
+      : level.swayAmplitude;
     ripple.x = Math.max(minimumX, Math.min(
       maximumX,
       ripple.baseX + Math.sin(ripple.age * GAMEPLAY_CONFIG.ripple.swayFrequency + ripple.phase)
-        * ripple.swayAmplitude
+        * swayAmplitude
     ));
 
     if (!ripple.passedSplitter && previousY < channel.splitterY && ripple.y >= channel.splitterY) {
@@ -419,6 +433,24 @@ function drawInstructions() {
   context.fillText(GAMEPLAY_CONFIG.hint.firstLevelText, 24, 235);
 }
 
+function drawStormBanner() {
+  if (gameState.stormPhase === "idle") {
+    return;
+  }
+
+  const banner = GAMEPLAY_CONFIG.storm.banner;
+  const text = gameState.stormPhase === "warning"
+    ? "STORM INCOMING"
+    : "DECLINATION STORM ACTIVE";
+  context.fillStyle = gameState.stormPhase === "warning" ? "#8f6030" : "#7f3b39";
+  context.fillRect((canvas.width - banner.width) / 2, banner.top, banner.width, banner.height);
+  context.fillStyle = "#f4f1de";
+  context.font = "bold 16px sans-serif";
+  context.textAlign = "center";
+  context.fillText(text, canvas.width / 2, banner.top + 22);
+  context.textAlign = "left";
+}
+
 function drawControlsStrip() {
   context.fillStyle = "#091622";
   context.fillRect(0, 558, canvas.width, 42);
@@ -434,6 +466,9 @@ function restartLevel() {
   gameState.ripples = [];
   gameState.nextRippleSpawnAt = 0;
   gameState.pressure = GAMEPLAY_CONFIG.pressure.start;
+  gameState.stormPhase = "idle";
+  gameState.stormRemainingSeconds = 0;
+  gameState.nextStormAt = getCurrentLevel().firstStormSeconds;
   gameState.remainingSeconds = getCurrentLevel().durationSeconds;
   gameState.phase = "playing";
   gameState.endReason = "";
@@ -464,6 +499,29 @@ function handlePointerMove(event) {
   }
 }
 
+function updateStorms(deltaSeconds) {
+  const level = getCurrentLevel();
+
+  if (gameState.stormPhase === "idle" && gameState.elapsedSeconds >= gameState.nextStormAt) {
+    gameState.stormPhase = "warning";
+    gameState.stormRemainingSeconds = GAMEPLAY_CONFIG.storm.warningSeconds;
+    gameState.nextStormAt += level.stormGapSeconds;
+  }
+
+  if (gameState.stormPhase === "warning") {
+    gameState.stormRemainingSeconds = Math.max(0, gameState.stormRemainingSeconds - deltaSeconds);
+    if (gameState.stormRemainingSeconds === 0) {
+      gameState.stormPhase = "active";
+      gameState.stormRemainingSeconds = GAMEPLAY_CONFIG.storm.activeSeconds;
+    }
+  } else if (gameState.stormPhase === "active") {
+    gameState.stormRemainingSeconds = Math.max(0, gameState.stormRemainingSeconds - deltaSeconds);
+    if (gameState.stormRemainingSeconds === 0) {
+      gameState.stormPhase = "idle";
+    }
+  }
+}
+
 
 function update(deltaSeconds) {
   gameState.animationSeconds += deltaSeconds;
@@ -473,6 +531,7 @@ function update(deltaSeconds) {
 
   const level = getCurrentLevel();
   gameState.elapsedSeconds += deltaSeconds;
+  updateStorms(deltaSeconds);
   gameState.pressure = Math.max(
     GAMEPLAY_CONFIG.pressure.start,
     gameState.pressure - level.pressureVentPerSecond * deltaSeconds
@@ -559,6 +618,7 @@ function draw() {
   drawChannels();
   drawRipples();
   drawMover();
+  drawStormBanner();
   context.fillStyle = "#f4f1de";
   context.font = "16px sans-serif";
   context.fillText(`Time ${Math.ceil(gameState.remainingSeconds)}s`, 560, 102);
