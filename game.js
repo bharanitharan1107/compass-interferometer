@@ -9,10 +9,12 @@ const gameState = {
   badWavePhase: 0,
   badWaveAmplitude: 0.65,
   residual: 0,
+  pressure: 0,
 };
 
 let lastFrameTime = null;
 const channelYs = [220, 330, 440];
+const PRESSURE_DANGER_LINE = 80;
 
 function drawChannels() {
   const borderColor = getResidualColor(gameState.residual);
@@ -111,6 +113,32 @@ function drawRig() {
   context.stroke();
 }
 
+function drawPressureGauge() {
+  const x = 485;
+  const y = 116;
+  const width = 250;
+  const height = 20;
+  const filledWidth = width * Math.min(gameState.pressure, 100) / 100;
+  const dangerX = x + width * PRESSURE_DANGER_LINE / 100;
+
+  context.fillStyle = "#f4f1de";
+  context.font = "16px sans-serif";
+  context.fillText(`Pressure ${Math.round(gameState.pressure)}`, x, y - 10);
+  context.fillStyle = "#233947";
+  context.fillRect(x, y, width, height);
+  context.fillStyle = "#f3d45c";
+  context.fillRect(x, y, filledWidth, height);
+  context.fillStyle = "#ff675e";
+  context.fillRect(dangerX, y, width - (dangerX - x), height);
+  context.strokeStyle = "#f4f1de";
+  context.lineWidth = 2;
+  context.strokeRect(x, y, width, height);
+  context.fillStyle = "#ff9a91";
+  context.fillRect(dangerX - 1, y - 5, 3, height + 10);
+  context.font = "12px sans-serif";
+  context.fillText("DANGER", dangerX, y + height + 16);
+}
+
 function drawWaveLine(baseline, color, valueAt) {
   context.strokeStyle = color;
   context.lineWidth = 2;
@@ -207,6 +235,7 @@ function draw() {
   context.font = "18px sans-serif";
   context.fillText(`Elapsed: ${gameState.elapsedSeconds.toFixed(1)} seconds`, 560, 80);
 
+  drawPressureGauge();
   drawChannels();
   drawRig();
   drawWaveGraphs();
