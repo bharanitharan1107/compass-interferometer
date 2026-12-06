@@ -52,10 +52,8 @@ const gameState = {
   animationSeconds: 0,
   levelIndex: 0,
   selectedRig: 0,
-  strengthAngle: Math.PI / 2,
-  timingPosition: 0.5,
-  badWavePhase: 0,
-  badWaveAmplitude: 0.65,
+  rigs: [],
+  channels: [],
   residual: 0,
   pressure: 0,
   storms: [],
@@ -77,65 +75,102 @@ function getCurrentLevel() {
 
 function getChannelY(index) {
   const channelCount = getCurrentLevel().channelCount;
-  const firstCenter = 330 - (channelCount - 1) * 55;
+  if (channelCount === 1) {
+    return 294;
+  }
 
-  return firstCenter - 36 + index * 110;
+  const firstTop = 267;
+  const spacing = channelCount >= 5 ? 47 : 76;
+  return firstTop + index * spacing;
 }
 
-function drawChannels() {
-  const borderColor = getResidualColor(gameState.residual);
+function getChannelHeight() {
+  return getCurrentLevel().channelCount >= 5 ? 44 : 72;
+}
 
+function createRigs(level) {
+  return Array.from({ length: level.channelCount }, () => ({
+    strengthAngle: Math.PI / 2,
+    timingPosition: 0.5,
+  }));
+}
+
+function createChannels(level) {
+  return Array.from({ length: level.channelCount }, (_, index) => ({
+    amplitude: level.channelCount === 1 ? 0.65 : 0.42 + index * 0.08,
+    phase: level.channelCount === 1 ? 0 : 0.6 + index * 1.15,
+    residual: 0,
+    failingSeconds: 0,
+  }));
+}
+
+function getSelectedRig() {
+  return gameState.rigs[gameState.selectedRig];
+}
+
+function getSelectedChannel() {
+  return gameState.channels[gameState.selectedRig];
+}
+
+gameState.rigs = createRigs(getCurrentLevel());
+gameState.channels = createChannels(getCurrentLevel());
+
+function drawChannels() {
   for (let index = 0; index < getCurrentLevel().channelCount; index += 1) {
     const y = getChannelY(index);
+    const height = getChannelHeight();
+    const channel = gameState.channels[index];
     context.fillStyle = "#183948";
-    context.fillRect(90, y, 620, 72);
+    context.fillRect(90, y, 620, height);
 
-    context.strokeStyle = borderColor;
+    context.strokeStyle = getResidualColor(channel.residual);
     context.lineWidth = 3;
-    context.strokeRect(90, y, 620, 72);
+    context.strokeRect(90, y, 620, height);
 
     context.setLineDash([12, 10]);
     context.strokeStyle = "#527b82";
     context.lineWidth = 1;
     context.beginPath();
-    context.moveTo(100, y + 36);
-    context.lineTo(700, y + 36);
+    context.moveTo(100, y + height / 2);
+    context.lineTo(700, y + height / 2);
     context.stroke();
     context.setLineDash([]);
 
     context.fillStyle = "#c5d3c7";
     context.font = "14px sans-serif";
-    context.fillText(`Channel ${index + 1}`, 24, y + 40);
+    context.fillText(`Channel ${index + 1}`, 24, y + height / 2 + 5);
   }
 }
 
 function drawStorms() {
   gameState.storms.forEach(storm => {
     const channelY = getChannelY(storm.channelIndex);
+    const channelHeight = getChannelHeight();
+    const scale = Math.min(1, channelHeight / 72);
     const centerX = 620;
-    const centerY = channelY + 36;
+    const centerY = channelY + channelHeight / 2;
 
     context.fillStyle = "rgba(55, 39, 91, 0.86)";
-    context.fillRect(570, channelY + 4, 125, 64);
+    context.fillRect(570, channelY + 2, 125, channelHeight - 4);
     context.fillStyle = "#b9a2ff";
     context.beginPath();
-    context.arc(centerX - 18, centerY, 17, 0, Math.PI * 2);
-    context.arc(centerX, centerY - 8, 22, 0, Math.PI * 2);
-    context.arc(centerX + 21, centerY, 16, 0, Math.PI * 2);
+    context.arc(centerX - 18 * scale, centerY, 17 * scale, 0, Math.PI * 2);
+    context.arc(centerX, centerY - 8 * scale, 22 * scale, 0, Math.PI * 2);
+    context.arc(centerX + 21 * scale, centerY, 16 * scale, 0, Math.PI * 2);
     context.fill();
 
     context.strokeStyle = "#f4f1de";
-    context.lineWidth = 3;
+    context.lineWidth = 3 * scale;
     context.beginPath();
-    context.moveTo(centerX + 1, centerY - 5);
-    context.lineTo(centerX - 8, centerY + 7);
-    context.lineTo(centerX + 1, centerY + 7);
-    context.lineTo(centerX - 4, centerY + 18);
+    context.moveTo(centerX + scale, centerY - 5 * scale);
+    context.lineTo(centerX - 8 * scale, centerY + 7 * scale);
+    context.lineTo(centerX + scale, centerY + 7 * scale);
+    context.lineTo(centerX - 4 * scale, centerY + 18 * scale);
     context.stroke();
 
     context.fillStyle = "#fff";
     context.font = "bold 11px sans-serif";
-    context.fillText("BLOCKED", centerX, channelY + 63);
+    context.fillText("BLOCKED", centerX, channelY + channelHeight - 5);
   });
 }
 
@@ -179,6 +214,8 @@ function drawRig() {
   const dialX = 120;
   const dialY = 150;
   const dialRadius = 32;
+  const rig = getSelectedRig();
+  const channel = getSelectedChannel();
 
   context.fillStyle = "#c5d3c7";
   context.font = "16px sans-serif";
@@ -196,15 +233,15 @@ function drawRig() {
   context.beginPath();
   context.moveTo(dialX, dialY);
   context.lineTo(
-    dialX + Math.cos(gameState.strengthAngle) * dialRadius,
-    dialY + Math.sin(gameState.strengthAngle) * dialRadius
+    dialX + Math.cos(rig.strengthAngle) * dialRadius,
+    dialY + Math.sin(rig.strengthAngle) * dialRadius
   );
   context.stroke();
 
   const sliderStart = 280;
   const sliderEnd = 690;
   const sliderY = 150;
-  const sliderX = sliderStart + gameState.timingPosition * (sliderEnd - sliderStart);
+  const sliderX = sliderStart + rig.timingPosition * (sliderEnd - sliderStart);
 
   context.strokeStyle = "#c5d3c7";
   context.lineWidth = 6;
@@ -213,9 +250,17 @@ function drawRig() {
   context.lineTo(sliderEnd, sliderY);
   context.stroke();
 
+  let hintAlpha = 0;
   if (getCurrentLevel().hintMode === "always") {
-    const hintPosition = ((gameState.badWavePhase / (2 * Math.PI)) % 1 + 1) % 1;
+    hintAlpha = 0.65;
+  } else if (getCurrentLevel().hintMode === "delayed" && channel.failingSeconds >= 3) {
+    hintAlpha = 0.25 + 0.6 * (0.5 + 0.5 * Math.sin(gameState.animationSeconds * 3));
+  }
+
+  if (hintAlpha > 0) {
+    const hintPosition = ((channel.phase / (2 * Math.PI)) % 1 + 1) % 1;
     const hintX = sliderStart + hintPosition * (sliderEnd - sliderStart);
+    context.globalAlpha = hintAlpha;
     context.strokeStyle = "rgba(244, 241, 222, 0.65)";
     context.lineWidth = 2;
     context.beginPath();
@@ -231,6 +276,7 @@ function drawRig() {
     context.fill();
     context.font = "12px sans-serif";
     context.fillText("hint", hintX - 12, sliderY - 34);
+    context.globalAlpha = 1;
   }
 
   context.fillStyle = "#f4f1de";
@@ -238,7 +284,7 @@ function drawRig() {
   context.arc(sliderX, sliderY, 11, 0, Math.PI * 2);
   context.fill();
 
-  const rigY = getChannelY(gameState.selectedRig) + 36;
+  const rigY = getChannelY(gameState.selectedRig) + getChannelHeight() / 2;
   context.fillStyle = "#f4f1de";
   context.beginPath();
   context.moveTo(365, rigY - 12);
@@ -418,9 +464,8 @@ function restartLevel() {
   const level = getCurrentLevel();
   gameState.elapsedSeconds = 0;
   gameState.selectedRig = 0;
-  gameState.strengthAngle = Math.PI / 2;
-  gameState.timingPosition = 0.5;
-  gameState.badWavePhase = 0;
+  gameState.rigs = createRigs(level);
+  gameState.channels = createChannels(level);
   gameState.residual = 0;
   gameState.pressure = 0;
   gameState.remainingSeconds = level.duration;
@@ -444,7 +489,7 @@ function handleCanvasClick(event) {
 
   for (let index = 0; index < getCurrentLevel().channelCount; index += 1) {
     const channelY = getChannelY(index);
-    if (pointerY >= channelY && pointerY <= channelY + 72) {
+    if (pointerY >= channelY && pointerY <= channelY + getChannelHeight()) {
       gameState.selectedRig = index;
       return;
     }
@@ -457,7 +502,7 @@ function handleWheel(event) {
   }
 
   event.preventDefault();
-  gameState.strengthAngle += event.deltaY < 0 ? -0.12 : 0.12;
+  getSelectedRig().strengthAngle += event.deltaY < 0 ? -0.12 : 0.12;
 }
 
 function drawWaveLine(baseline, color, valueAt) {
@@ -482,26 +527,28 @@ function drawWaveLine(baseline, color, valueAt) {
 }
 
 function drawWaveGraphs() {
-  const playerWave = getPlayerWave(gameState.strengthAngle, gameState.timingPosition, CONFIG.maxStrength);
-  const badValueAt = spatialPhase => gameState.badWaveAmplitude
-    * Math.sin(spatialPhase + gameState.badWavePhase);
+  const rig = getSelectedRig();
+  const channel = getSelectedChannel();
+  const playerWave = getPlayerWave(rig.strengthAngle, rig.timingPosition, CONFIG.maxStrength);
+  const badValueAt = spatialPhase => channel.amplitude
+    * Math.sin(spatialPhase + channel.phase);
   const playerValueAt = spatialPhase => (isChannelBlocked(gameState.selectedRig) ? 0 : playerWave.strength)
     * Math.sin(spatialPhase + playerWave.phase);
 
   context.fillStyle = "#132b3b";
-  context.fillRect(15, 480, 760, 75);
+  context.fillRect(15, 500, 760, 55);
 
   context.fillStyle = "#ff8178";
   context.font = "13px sans-serif";
-  context.fillText("Bad wave", 22, 499);
+  context.fillText("Bad wave", 22, 515);
   context.fillStyle = "#78b7ff";
-  context.fillText("Your wave", 22, 521);
+  context.fillText("Your wave", 22, 533);
   context.fillStyle = "#f4f1de";
-  context.fillText("Sum wave", 22, 543);
+  context.fillText("Sum wave", 22, 551);
 
-  drawWaveLine(495, "#ff675e", badValueAt);
-  drawWaveLine(517, "#58a6ff", playerValueAt);
-  drawWaveLine(539, "#f4f1de", spatialPhase => badValueAt(spatialPhase) + playerValueAt(spatialPhase));
+  drawWaveLine(511, "#ff675e", badValueAt);
+  drawWaveLine(529, "#58a6ff", playerValueAt);
+  drawWaveLine(547, "#f4f1de", spatialPhase => badValueAt(spatialPhase) + playerValueAt(spatialPhase));
 }
 
 function update(deltaSeconds) {
@@ -512,21 +559,31 @@ function update(deltaSeconds) {
 
   gameState.elapsedSeconds += deltaSeconds;
   const level = getCurrentLevel();
-  gameState.badWavePhase += deltaSeconds * CONFIG.driftSpeed * level.driftScale;
   updateStorms(deltaSeconds);
-  if (!level.strengthUnlocked) {
-    const matchedStrength = Math.min(CONFIG.maxStrength, gameState.badWaveAmplitude) / CONFIG.maxStrength;
-    gameState.strengthAngle = Math.acos(matchedStrength);
-  }
-  gameState.residual = calculateResidual(
-    gameState.badWaveAmplitude,
-    gameState.badWavePhase,
-    gameState.strengthAngle,
-    gameState.timingPosition,
-    isChannelBlocked(gameState.selectedRig) ? 0 : CONFIG.maxStrength
-  );
+  let totalResidual = 0;
+  gameState.channels.forEach((channel, index) => {
+    const rig = gameState.rigs[index];
+    channel.phase += deltaSeconds * CONFIG.driftSpeed * level.driftScale * (1 + index * 0.04);
+    if (!level.strengthUnlocked) {
+      const matchedStrength = Math.min(CONFIG.maxStrength, channel.amplitude) / CONFIG.maxStrength;
+      rig.strengthAngle = Math.acos(matchedStrength);
+    }
+
+    channel.residual = calculateResidual(
+      channel.amplitude,
+      channel.phase,
+      rig.strengthAngle,
+      rig.timingPosition,
+      isChannelBlocked(index) ? 0 : CONFIG.maxStrength
+    );
+    channel.failingSeconds = channel.residual > 0.45
+      ? channel.failingSeconds + deltaSeconds
+      : 0;
+    totalResidual += channel.residual;
+  });
+  gameState.residual = getSelectedChannel().residual;
   gameState.pressure = Math.max(0, Math.min(100,
-    gameState.pressure + gameState.residual * CONFIG.k * deltaSeconds - CONFIG.relief * deltaSeconds
+    gameState.pressure + totalResidual * CONFIG.k * deltaSeconds - CONFIG.relief * deltaSeconds
   ));
   gameState.remainingSeconds = Math.max(0, gameState.remainingSeconds - deltaSeconds);
 
@@ -607,16 +664,16 @@ function handleKeyDown(event) {
     }
   } else if (key === "a") {
     if (getCurrentLevel().strengthUnlocked) {
-      gameState.strengthAngle -= 0.12;
+      getSelectedRig().strengthAngle -= 0.12;
     }
   } else if (key === "d") {
     if (getCurrentLevel().strengthUnlocked) {
-      gameState.strengthAngle += 0.12;
+      getSelectedRig().strengthAngle += 0.12;
     }
   } else if (key === "w" || key === "arrowup") {
-    gameState.timingPosition = Math.min(1, gameState.timingPosition + 0.02);
+    getSelectedRig().timingPosition = Math.min(1, getSelectedRig().timingPosition + 0.02);
   } else if (key === "s" || key === "arrowdown") {
-    gameState.timingPosition = Math.max(0, gameState.timingPosition - 0.02);
+    getSelectedRig().timingPosition = Math.max(0, getSelectedRig().timingPosition - 0.02);
   }
 }
 
