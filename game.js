@@ -24,16 +24,21 @@ const GAMEPLAY_CONFIG = {
   energy: {
     start: 100,
     maximum: 100,
-    moveCostPerPixel: 0.08,
+    moveCostPerPixel: 0.12,
     refillPerSecond: 20,
     emptySpeedMultiplier: 0.3,
+    bar: {
+      left: 560,
+      top: 250,
+      width: 200,
+      height: 16,
+    },
   },
   mover: {
     width: 44,
     height: 10,
     hitPadding: 18,
     moveSpeed: 220,
-    keyboardStep: 12,
   },
   ripple: {
     swayFrequency: 2.2,
@@ -122,7 +127,10 @@ const gameState = {
   ripples: [],
   nextRippleSpawnAt: 0,
   moverX: (GAMEPLAY_CONFIG.channel.left + GAMEPLAY_CONFIG.channel.right) / 2,
+  targetMoverX: (GAMEPLAY_CONFIG.channel.left + GAMEPLAY_CONFIG.channel.right) / 2,
+  moveDirection: 0,
   pressure: GAMEPLAY_CONFIG.pressure.start,
+  energy: GAMEPLAY_CONFIG.energy.start,
   stormPhase: "idle",
   stormRemainingSeconds: 0,
   nextStormAt: GAMEPLAY_CONFIG.levels[0].firstStormSeconds,
@@ -315,6 +323,23 @@ function drawPressureGauge() {
   context.fillText(`REDLINE ${pressure.redline}%`, dangerX, y + height + 16);
 }
 
+function drawEnergyGauge() {
+  const energy = GAMEPLAY_CONFIG.energy;
+  const bar = energy.bar;
+  const filledWidth = bar.width * gameState.energy / energy.maximum;
+
+  context.fillStyle = "#f4f1de";
+  context.font = "16px sans-serif";
+  context.fillText(`Energy ${Math.round(gameState.energy)}%`, bar.left, bar.top - 10);
+  context.fillStyle = "#233947";
+  context.fillRect(bar.left, bar.top, bar.width, bar.height);
+  context.fillStyle = "#3eaaa0";
+  context.fillRect(bar.left, bar.top, filledWidth, bar.height);
+  context.strokeStyle = "#d7e4dc";
+  context.lineWidth = 2;
+  context.strokeRect(bar.left, bar.top, bar.width, bar.height);
+}
+
 function drawEndOverlay() {
   if (gameState.phase !== "won" && gameState.phase !== "lost") {
     return;
@@ -463,9 +488,12 @@ function drawControlsStrip() {
 function restartLevel() {
   gameState.elapsedSeconds = 0;
   gameState.moverX = (GAMEPLAY_CONFIG.channel.left + GAMEPLAY_CONFIG.channel.right) / 2;
+  gameState.targetMoverX = gameState.moverX;
+  gameState.moveDirection = 0;
   gameState.ripples = [];
   gameState.nextRippleSpawnAt = 0;
   gameState.pressure = GAMEPLAY_CONFIG.pressure.start;
+  gameState.energy = GAMEPLAY_CONFIG.energy.start;
   gameState.stormPhase = "idle";
   gameState.stormRemainingSeconds = 0;
   gameState.nextStormAt = getCurrentLevel().firstStormSeconds;
@@ -495,8 +523,32 @@ function handlePointerMove(event) {
 
   if (pointerX >= channel.left && pointerX <= channel.right
     && pointerY >= channel.top && pointerY <= channel.bottom) {
-    gameState.moverX = clampMoverX(pointerX);
+    gameState.targetMoverX = clampMoverX(pointerX);
+    gameState.moveDirection = 0;
   }
+}
+
+function updateMover(deltaSeconds) {
+  const energy = GAMEPLAY_CONFIG.energy;
+  const speedMultiplier = gameState.energy <= 0 ? energy.emptySpeedMultiplier : 1;
+  const maximumDistance = GAMEPLAY_CONFIG.mover.moveSpeed * speedMultiplier * deltaSeconds;
+  const requestedDistance = gameState.moveDirection !== 0
+    ? gameState.moveDirection * maximumDistance
+    : gameState.targetMoverX - gameState.moverX;
+  const movement = Math.sign(requestedDistance)
+    * Math.min(Math.abs(requestedDistance), maximumDistance);
+  const nextX = clampMoverX(gameState.moverX + movement);
+  const movedDistance = Math.abs(nextX - gameState.moverX);
+
+  gameState.moverX = nextX;
+  gameState.energy = Math.min(
+    energy.maximum,
+    Math.max(
+      0,
+      gameState.energy + energy.refillPerSecond * deltaSeconds
+        - movedDistance * energy.moveCostPerPixel
+    )
+  );
 }
 
 function updateStorms(deltaSeconds) {
@@ -532,6 +584,7 @@ function update(deltaSeconds) {
   const level = getCurrentLevel();
   gameState.elapsedSeconds += deltaSeconds;
   updateStorms(deltaSeconds);
+  updateMover(deltaSeconds);
   gameState.pressure = Math.max(
     GAMEPLAY_CONFIG.pressure.start,
     gameState.pressure - level.pressureVentPerSecond * deltaSeconds
@@ -594,9 +647,18 @@ function handleKeyDown(event) {
   }
 
   if (key === "a" || key === "arrowleft") {
-    gameState.moverX = clampMoverX(gameState.moverX - GAMEPLAY_CONFIG.mover.keyboardStep);
+    gameState.moveDirection = -1;
   } else if (key === "d" || key === "arrowright") {
-    gameState.moverX = clampMoverX(gameState.moverX + GAMEPLAY_CONFIG.mover.keyboardStep);
+    gameState.moveDirection = 1;
+  }
+}
+
+function handleKeyUp(event) {
+  const key = event.key.toLowerCase();
+  if ((key === "a" || key === "arrowleft") && gameState.moveDirection < 0) {
+    gameState.moveDirection = 0;
+  } else if ((key === "d" || key === "arrowright") && gameState.moveDirection > 0) {
+    gameState.moveDirection = 0;
   }
 }
 
@@ -614,6 +676,7 @@ function draw() {
   context.fillText(`Intensity ${getCurrentIntensity()}`, 560, 212);
 
   drawPressureGauge();
+  drawEnergyGauge();
   drawInstructions();
   drawChannels();
   drawRipples();
@@ -641,4 +704,5 @@ function gameLoop(frameTime) {
 canvas.addEventListener("click", handleCanvasClick);
 canvas.addEventListener("pointermove", handlePointerMove);
 document.addEventListener("keydown", handleKeyDown);
+document.addEventListener("keyup", handleKeyUp);
 requestAnimationFrame(gameLoop);
