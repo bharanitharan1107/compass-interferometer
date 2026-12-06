@@ -97,17 +97,16 @@ function drawRig() {
   context.stroke();
 }
 
-function drawBadWave() {
-  const baseline = channelYs[gameState.selectedRig] + 36;
-
-  context.strokeStyle = "#ff675e";
-  context.lineWidth = 3;
+function drawWaveLine(baseline, color, valueAt) {
+  context.strokeStyle = color;
+  context.lineWidth = 2;
   context.beginPath();
 
   for (let point = 0; point <= 100; point += 1) {
     const progress = point / 100;
     const x = 100 + progress * 600;
-    const y = baseline + Math.sin(progress * Math.PI * 4 + gameState.badWavePhase) * 16;
+    const spatialPhase = progress * Math.PI * 4;
+    const y = baseline - valueAt(spatialPhase) * 10;
 
     if (point === 0) {
       context.moveTo(x, y);
@@ -117,6 +116,29 @@ function drawBadWave() {
   }
 
   context.stroke();
+}
+
+function drawWaveGraphs() {
+  const playerWave = getPlayerWave(gameState.strengthAngle, gameState.timingPosition, 1);
+  const badValueAt = spatialPhase => gameState.badWaveAmplitude
+    * Math.sin(spatialPhase + gameState.badWavePhase);
+  const playerValueAt = spatialPhase => playerWave.strength
+    * Math.sin(spatialPhase + playerWave.phase);
+
+  context.fillStyle = "#132b3b";
+  context.fillRect(15, 520, 760, 75);
+
+  context.fillStyle = "#ff8178";
+  context.font = "13px sans-serif";
+  context.fillText("Bad wave", 22, 539);
+  context.fillStyle = "#78b7ff";
+  context.fillText("Your wave", 22, 561);
+  context.fillStyle = "#f4f1de";
+  context.fillText("Sum wave", 22, 583);
+
+  drawWaveLine(535, "#ff675e", badValueAt);
+  drawWaveLine(557, "#58a6ff", playerValueAt);
+  drawWaveLine(579, "#f4f1de", spatialPhase => badValueAt(spatialPhase) + playerValueAt(spatialPhase));
 }
 
 function update(deltaSeconds) {
@@ -132,12 +154,18 @@ function update(deltaSeconds) {
 }
 
 function calculateResidual(badAmplitude, badPhase, dialAngle, timingPosition, maxStrength) {
-  const playerStrength = maxStrength * Math.abs(Math.cos(dialAngle));
-  const playerPhase = 2 * Math.PI * timingPosition + Math.PI;
-  const sumReal = badAmplitude * Math.cos(badPhase) + playerStrength * Math.cos(playerPhase);
-  const sumImaginary = badAmplitude * Math.sin(badPhase) + playerStrength * Math.sin(playerPhase);
+  const playerWave = getPlayerWave(dialAngle, timingPosition, maxStrength);
+  const sumReal = badAmplitude * Math.cos(badPhase) + playerWave.strength * Math.cos(playerWave.phase);
+  const sumImaginary = badAmplitude * Math.sin(badPhase) + playerWave.strength * Math.sin(playerWave.phase);
 
   return Math.sqrt(sumReal * sumReal + sumImaginary * sumImaginary);
+}
+
+function getPlayerWave(dialAngle, timingPosition, maxStrength) {
+  return {
+    strength: maxStrength * Math.abs(Math.cos(dialAngle)),
+    phase: 2 * Math.PI * timingPosition + Math.PI,
+  };
 }
 
 function handleKeyDown(event) {
@@ -158,17 +186,16 @@ function draw() {
   context.fillStyle = "#102235";
   context.fillRect(0, 0, canvas.width, canvas.height);
 
-  drawChannels();
-  drawBadWave();
-  drawRig();
-
   context.fillStyle = "#f4f1de";
   context.font = "bold 32px sans-serif";
   context.fillText("Azimuth Needle", 40, 70);
 
   context.font = "18px sans-serif";
-  context.fillText("Game loop ready", 40, 110);
-  context.fillText(`Elapsed: ${gameState.elapsedSeconds.toFixed(1)} seconds`, 40, 145);
+  context.fillText(`Elapsed: ${gameState.elapsedSeconds.toFixed(1)} seconds`, 560, 80);
+
+  drawChannels();
+  drawRig();
+  drawWaveGraphs();
 }
 
 function gameLoop(frameTime) {
