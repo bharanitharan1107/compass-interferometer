@@ -1,0 +1,26 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  display: grid;
+  min-height: 100vh;
+  margin: 0;
+  place-items: center;
+  background: #07131d;
+  color: #f4f1de;
+  font-family: system-ui, sans-serif;
+}
+
+main {
+  width: min(100%, 800px);
+  padding: 12px;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #527b82;
+  background: #102235;
+}

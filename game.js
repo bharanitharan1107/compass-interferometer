@@ -234,6 +234,24 @@ function drawEndOverlay() {
   context.textAlign = "left";
 }
 
+function drawInstructions() {
+  const instruction = getCurrentLevel().hintMode === "always"
+    ? "Slide the timing until the white line is flat."
+    : "Match your blue wave to the red wave to keep Pressure low.";
+
+  context.fillStyle = "#f4f1de";
+  context.font = "bold 18px sans-serif";
+  context.fillText(instruction, 24, 235);
+}
+
+function drawControlsStrip() {
+  context.fillStyle = "#091622";
+  context.fillRect(0, 568, canvas.width, 32);
+  context.fillStyle = "#d7e4dc";
+  context.font = "13px sans-serif";
+  context.fillText("1-5 / click: rig    A/D: Strength    W/S or \u2191/\u2193: Timing    R: Restart    Enter: Next / Retry", 18, 589);
+}
+
 function restartLevel() {
   const level = getCurrentLevel();
   gameState.elapsedSeconds = 0;
@@ -277,19 +295,19 @@ function drawWaveGraphs() {
     * Math.sin(spatialPhase + playerWave.phase);
 
   context.fillStyle = "#132b3b";
-  context.fillRect(15, 520, 760, 75);
+  context.fillRect(15, 480, 760, 75);
 
   context.fillStyle = "#ff8178";
   context.font = "13px sans-serif";
-  context.fillText("Bad wave", 22, 539);
+  context.fillText("Bad wave", 22, 499);
   context.fillStyle = "#78b7ff";
-  context.fillText("Your wave", 22, 561);
+  context.fillText("Your wave", 22, 521);
   context.fillStyle = "#f4f1de";
-  context.fillText("Sum wave", 22, 583);
+  context.fillText("Sum wave", 22, 543);
 
-  drawWaveLine(535, "#ff675e", badValueAt);
-  drawWaveLine(557, "#58a6ff", playerValueAt);
-  drawWaveLine(579, "#f4f1de", spatialPhase => badValueAt(spatialPhase) + playerValueAt(spatialPhase));
+  drawWaveLine(495, "#ff675e", badValueAt);
+  drawWaveLine(517, "#58a6ff", playerValueAt);
+  drawWaveLine(539, "#f4f1de", spatialPhase => badValueAt(spatialPhase) + playerValueAt(spatialPhase));
 }
 
 function update(deltaSeconds) {
@@ -386,6 +404,7 @@ function draw() {
   context.fillText(`Level ${gameState.levelIndex + 1}: ${getCurrentLevel().name}`, 24, 195);
 
   drawPressureGauge();
+  drawInstructions();
   drawChannels();
   drawRig();
   drawWaveGraphs();
@@ -393,6 +412,7 @@ function draw() {
   context.font = "16px sans-serif";
   context.fillText(`Time ${Math.ceil(gameState.remainingSeconds)}s`, 560, 102);
   drawEndOverlay();
+  drawControlsStrip();
 }
 
 function gameLoop(frameTime) {
