@@ -15,11 +15,13 @@ let lastFrameTime = null;
 const channelYs = [220, 330, 440];
 
 function drawChannels() {
+  const borderColor = getResidualColor(gameState.residual);
+
   channelYs.forEach((y, index) => {
     context.fillStyle = "#183948";
     context.fillRect(90, y, 620, 72);
 
-    context.strokeStyle = "#8ea99b";
+    context.strokeStyle = borderColor;
     context.lineWidth = 3;
     context.strokeRect(90, y, 620, 72);
 
@@ -36,6 +38,18 @@ function drawChannels() {
     context.font = "14px sans-serif";
     context.fillText(`Channel ${index + 1}`, 24, y + 40);
   });
+}
+
+function getResidualColor(residual) {
+  if (residual <= 0.12) {
+    return "#62d68b";
+  }
+
+  if (residual <= 0.45) {
+    return "#f3d45c";
+  }
+
+  return "#ff675e";
 }
 
 function drawRig() {
