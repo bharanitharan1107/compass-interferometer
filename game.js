@@ -33,6 +33,7 @@ const GAMEPLAY_CONFIG = {
     height: 10,
     hitPadding: 18,
     moveSpeed: 220,
+    keyboardStep: 12,
   },
   ripple: {
     swayFrequency: 2.2,
@@ -157,6 +158,7 @@ const gameState = {
   selectedRig: 0,
   rigs: [],
   channels: [],
+  moverX: (GAMEPLAY_CONFIG.channel.left + GAMEPLAY_CONFIG.channel.right) / 2,
   residual: 0,
   pressure: 0,
   storms: [],
@@ -265,6 +267,28 @@ function drawChannels() {
   context.fillText("RIPPLE CHANNEL", channel.left + 12, channel.top + 24);
 }
 
+function drawMover() {
+  const mover = GAMEPLAY_CONFIG.mover;
+  context.fillStyle = "#e7f2ef";
+  context.fillRect(
+    gameState.moverX - mover.width / 2,
+    GAMEPLAY_CONFIG.channel.splitterY - mover.height / 2,
+    mover.width,
+    mover.height
+  );
+}
+
+function clampMoverX(x) {
+  const channel = GAMEPLAY_CONFIG.channel;
+  const halfWidth = GAMEPLAY_CONFIG.mover.width / 2;
+  return Math.max(channel.left + halfWidth, Math.min(channel.right - halfWidth, x));
+}
+
+function isRippleCancelled(ripple) {
+  return Math.abs(ripple.x - gameState.moverX)
+    < GAMEPLAY_CONFIG.mover.hitPadding + ripple.radius;
+}
+
 function drawStorms() {
   gameState.storms.forEach(storm => {
     const channelY = getChannelY(storm.channelIndex);
@@ -331,96 +355,6 @@ function getResidualColor(residual) {
   }
 
   return "#ff675e";
-}
-
-function drawRig() {
-  const dialX = 120;
-  const dialY = 150;
-  const dialRadius = 32;
-  const rig = getSelectedRig();
-  const channel = getSelectedChannel();
-
-  context.fillStyle = "#c5d3c7";
-  context.font = "16px sans-serif";
-  context.fillText(getCurrentLevel().strengthUnlocked ? "Strength dial" : "Strength auto-matched", 70, 105);
-  context.fillText("Timing slider", 280, 105);
-
-  context.strokeStyle = "#c5d3c7";
-  context.lineWidth = 3;
-  context.beginPath();
-  context.arc(dialX, dialY, dialRadius, 0, Math.PI * 2);
-  context.stroke();
-
-  context.strokeStyle = "#f4f1de";
-  context.lineWidth = 4;
-  context.beginPath();
-  context.moveTo(dialX, dialY);
-  context.lineTo(
-    dialX + Math.cos(rig.strengthAngle) * dialRadius,
-    dialY + Math.sin(rig.strengthAngle) * dialRadius
-  );
-  context.stroke();
-
-  const sliderStart = 280;
-  const sliderEnd = 690;
-  const sliderY = 150;
-  const sliderX = sliderStart + rig.timingPosition * (sliderEnd - sliderStart);
-
-  context.strokeStyle = "#c5d3c7";
-  context.lineWidth = 6;
-  context.beginPath();
-  context.moveTo(sliderStart, sliderY);
-  context.lineTo(sliderEnd, sliderY);
-  context.stroke();
-
-  let hintAlpha = 0;
-  if (getCurrentLevel().hintMode === "always") {
-    hintAlpha = 0.65;
-  } else if (getCurrentLevel().hintMode === "delayed" && channel.failingSeconds >= 3) {
-    hintAlpha = 0.25 + 0.6 * (0.5 + 0.5 * Math.sin(gameState.animationSeconds * 3));
-  }
-
-  if (hintAlpha > 0) {
-    const hintPosition = ((getBadWave(gameState.selectedRig).phase / (2 * Math.PI)) % 1 + 1) % 1;
-    const hintX = sliderStart + hintPosition * (sliderEnd - sliderStart);
-    context.globalAlpha = hintAlpha;
-    context.strokeStyle = "rgba(244, 241, 222, 0.65)";
-    context.lineWidth = 2;
-    context.beginPath();
-    context.moveTo(hintX, sliderY - 17);
-    context.lineTo(hintX, sliderY + 17);
-    context.stroke();
-    context.fillStyle = "rgba(244, 241, 222, 0.65)";
-    context.beginPath();
-    context.moveTo(hintX, sliderY - 21);
-    context.lineTo(hintX - 6, sliderY - 29);
-    context.lineTo(hintX + 6, sliderY - 29);
-    context.closePath();
-    context.fill();
-    context.font = "12px sans-serif";
-    context.fillText("hint", hintX - 12, sliderY - 34);
-    context.globalAlpha = 1;
-  }
-
-  context.fillStyle = "#f4f1de";
-  context.beginPath();
-  context.arc(sliderX, sliderY, 11, 0, Math.PI * 2);
-  context.fill();
-
-  const rigY = getChannelY(gameState.selectedRig) + getChannelHeight() / 2;
-  context.fillStyle = "#f4f1de";
-  context.beginPath();
-  context.moveTo(365, rigY - 12);
-  context.lineTo(385, rigY + 10);
-  context.lineTo(345, rigY + 10);
-  context.closePath();
-  context.fill();
-  context.strokeStyle = "#f4f1de";
-  context.lineWidth = 2;
-  context.beginPath();
-  context.moveTo(365, rigY - 12);
-  context.lineTo(365, rigY - 27);
-  context.stroke();
 }
 
 function drawPressureGauge() {
@@ -579,14 +513,15 @@ function drawControlsStrip() {
   context.fillRect(0, 558, canvas.width, 42);
   context.fillStyle = "#d7e4dc";
   context.font = "12px sans-serif";
-  context.fillText("1-5 / click: rig    A/D / wheel: Strength", 18, 576);
-  context.fillText("W/S / \u2191\u2193: Timing    R: Restart    Enter: Next / Retry", 18, 594);
+  context.fillText("Mouse over channel: move splitter    Left/Right or A/D: move", 18, 576);
+  context.fillText("R: Restart current level    Enter: Next / Retry", 18, 594);
 }
 
 function restartLevel() {
   const level = getCurrentLevel();
   gameState.elapsedSeconds = 0;
   gameState.selectedRig = 0;
+  gameState.moverX = (GAMEPLAY_CONFIG.channel.left + GAMEPLAY_CONFIG.channel.right) / 2;
   gameState.rigs = createRigs(level);
   gameState.channels = createChannels(level);
   gameState.residual = 0;
@@ -616,6 +551,24 @@ function handleCanvasClick(event) {
       gameState.selectedRig = index;
       return;
     }
+  }
+}
+
+function handlePointerMove(event) {
+  if (gameState.phase !== "playing") {
+    return;
+  }
+
+  const bounds = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / bounds.width;
+  const scaleY = canvas.height / bounds.height;
+  const pointerX = (event.clientX - bounds.left) * scaleX;
+  const pointerY = (event.clientY - bounds.top) * scaleY;
+  const channel = GAMEPLAY_CONFIG.channel;
+
+  if (pointerX >= channel.left && pointerX <= channel.right
+    && pointerY >= channel.top && pointerY <= channel.bottom) {
+    gameState.moverX = clampMoverX(pointerX);
   }
 }
 
@@ -786,14 +739,10 @@ function handleKeyDown(event) {
     if (rigIndex < getCurrentLevel().channelCount) {
       gameState.selectedRig = rigIndex;
     }
-  } else if (key === "a") {
-    if (getCurrentLevel().strengthUnlocked) {
-      getSelectedRig().strengthAngle -= 0.12;
-    }
-  } else if (key === "d") {
-    if (getCurrentLevel().strengthUnlocked) {
-      getSelectedRig().strengthAngle += 0.12;
-    }
+  } else if (key === "a" || key === "arrowleft") {
+    gameState.moverX = clampMoverX(gameState.moverX - GAMEPLAY_CONFIG.mover.keyboardStep);
+  } else if (key === "d" || key === "arrowright") {
+    gameState.moverX = clampMoverX(gameState.moverX + GAMEPLAY_CONFIG.mover.keyboardStep);
   } else if (key === "w" || key === "arrowup") {
     getSelectedRig().timingPosition = Math.min(1, getSelectedRig().timingPosition + 0.02);
   } else if (key === "s" || key === "arrowdown") {
@@ -817,8 +766,8 @@ function draw() {
   drawPressureGauge();
   drawInstructions();
   drawChannels();
+  drawMover();
   drawStorms();
-  drawRig();
   drawWaveGraphs();
   drawFlashMessage();
   context.fillStyle = "#f4f1de";
@@ -841,6 +790,7 @@ function gameLoop(frameTime) {
 }
 
 canvas.addEventListener("click", handleCanvasClick);
+canvas.addEventListener("pointermove", handlePointerMove);
 canvas.addEventListener("wheel", handleWheel, { passive: false });
 document.addEventListener("keydown", handleKeyDown);
 requestAnimationFrame(gameLoop);
