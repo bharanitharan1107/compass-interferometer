@@ -130,6 +130,12 @@ function getCurrentLevel() {
   return GAMEPLAY_CONFIG.levels[gameState.levelIndex];
 }
 
+function getCurrentIntensity() {
+  const intensity = GAMEPLAY_CONFIG.intensity;
+  const elapsedSteps = Math.floor(gameState.elapsedSeconds / intensity.stepSeconds);
+  return Math.min(intensity.maximumSteps, intensity.initialSteps + elapsedSteps);
+}
+
 function drawChannels() {
   const channel = GAMEPLAY_CONFIG.channel;
   const width = channel.right - channel.left;
@@ -179,6 +185,9 @@ function isRippleCancelled(ripple) {
 
 function spawnRipple() {
   const level = getCurrentLevel();
+  const intensity = GAMEPLAY_CONFIG.intensity;
+  const speedMultiplier = 1
+    + (getCurrentIntensity() - intensity.initialSteps) * intensity.speedIncreasePerStep;
   const isLarge = Math.random() < level.largeRippleChance;
   const radius = isLarge ? level.largeRippleRadius : level.smallRippleRadius;
   const channel = GAMEPLAY_CONFIG.channel;
@@ -191,7 +200,8 @@ function spawnRipple() {
     y: channel.top - radius,
     age: 0,
     phase: Math.random() * GAMEPLAY_CONFIG.ripple.phaseRange,
-    speed: level.baseRippleSpeed,
+    baseSpeed: level.baseRippleSpeed,
+    speed: level.baseRippleSpeed * speedMultiplier,
     swayAmplitude: level.swayAmplitude,
     radius,
     passedSplitter: false,
@@ -200,18 +210,25 @@ function spawnRipple() {
 
 function updateRipples(deltaSeconds) {
   const level = getCurrentLevel();
+  const intensity = GAMEPLAY_CONFIG.intensity;
+  const currentIntensity = getCurrentIntensity();
+  const speedMultiplier = 1
+    + (currentIntensity - intensity.initialSteps) * intensity.speedIncreasePerStep;
+  const spawnRateMultiplier = 1
+    + (currentIntensity - intensity.initialSteps) * intensity.spawnRateIncreasePerStep;
 
   if (gameState.elapsedSeconds >= gameState.nextRippleSpawnAt) {
     spawnRipple();
     const intervalRange = level.spawnIntervalMaximum - level.spawnIntervalMinimum;
     gameState.nextRippleSpawnAt = gameState.elapsedSeconds
-      + level.spawnIntervalMinimum + Math.random() * intervalRange;
+      + (level.spawnIntervalMinimum + Math.random() * intervalRange) / spawnRateMultiplier;
   }
 
   const channel = GAMEPLAY_CONFIG.channel;
   gameState.ripples = gameState.ripples.filter(ripple => {
     const previousY = ripple.y;
     ripple.age += deltaSeconds;
+    ripple.speed = ripple.baseSpeed * speedMultiplier;
     ripple.y += ripple.speed * deltaSeconds;
     const minimumX = channel.left + ripple.radius;
     const maximumX = channel.right - ripple.radius;
@@ -535,6 +552,7 @@ function draw() {
   context.font = "18px sans-serif";
   context.fillText(`Elapsed: ${gameState.elapsedSeconds.toFixed(1)} seconds`, 560, 80);
   context.fillText(`Level ${gameState.levelIndex + 1}: ${getCurrentLevel().name}`, 24, 195);
+  context.fillText(`Intensity ${getCurrentIntensity()}`, 560, 212);
 
   drawPressureGauge();
   drawInstructions();
