@@ -16,6 +16,7 @@ const LEVELS = [
     strengthUnlocked: false,
     hintMode: "always",
     stormInterval: 0,
+    stormDuration: 0,
     redline: 100,
     duration: 45,
     leakage: 0,
@@ -27,6 +28,7 @@ const LEVELS = [
     strengthUnlocked: true,
     hintMode: "delayed",
     stormInterval: 15,
+    stormDuration: 8,
     redline: 90,
     duration: 75,
     leakage: 0,
@@ -38,6 +40,7 @@ const LEVELS = [
     strengthUnlocked: true,
     hintMode: "none",
     stormInterval: 8,
+    stormDuration: 10,
     redline: 80,
     duration: 100,
     leakage: 0.12,
@@ -55,6 +58,11 @@ const gameState = {
   badWaveAmplitude: 0.65,
   residual: 0,
   pressure: 0,
+  storms: [],
+  stormSequence: 0,
+  nextStormAt: LEVELS[0].stormInterval,
+  flashMessage: "",
+  flashSeconds: 0,
   remainingSeconds: LEVELS[0].duration,
   phase: "preference",
   tutorialStep: 0,
@@ -98,6 +106,60 @@ function drawChannels() {
     context.fillStyle = "#c5d3c7";
     context.font = "14px sans-serif";
     context.fillText(`Channel ${index + 1}`, 24, y + 40);
+  }
+}
+
+function drawStorms() {
+  gameState.storms.forEach(storm => {
+    const channelY = getChannelY(storm.channelIndex);
+    const centerX = 620;
+    const centerY = channelY + 36;
+
+    context.fillStyle = "rgba(55, 39, 91, 0.86)";
+    context.fillRect(570, channelY + 4, 125, 64);
+    context.fillStyle = "#b9a2ff";
+    context.beginPath();
+    context.arc(centerX - 18, centerY, 17, 0, Math.PI * 2);
+    context.arc(centerX, centerY - 8, 22, 0, Math.PI * 2);
+    context.arc(centerX + 21, centerY, 16, 0, Math.PI * 2);
+    context.fill();
+
+    context.strokeStyle = "#f4f1de";
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(centerX + 1, centerY - 5);
+    context.lineTo(centerX - 8, centerY + 7);
+    context.lineTo(centerX + 1, centerY + 7);
+    context.lineTo(centerX - 4, centerY + 18);
+    context.stroke();
+
+    context.fillStyle = "#fff";
+    context.font = "bold 11px sans-serif";
+    context.fillText("BLOCKED", centerX, channelY + 63);
+  });
+}
+
+function isChannelBlocked(channelIndex) {
+  return gameState.storms.some(storm => storm.channelIndex === channelIndex);
+}
+
+function updateStorms(deltaSeconds) {
+  const level = getCurrentLevel();
+  gameState.flashSeconds = Math.max(0, gameState.flashSeconds - deltaSeconds);
+  gameState.storms = gameState.storms
+    .map(storm => ({ ...storm, remainingSeconds: storm.remainingSeconds - deltaSeconds }))
+    .filter(storm => storm.remainingSeconds > 0);
+
+  if (level.stormInterval > 0 && gameState.elapsedSeconds >= gameState.nextStormAt) {
+    const channelIndex = gameState.stormSequence % level.channelCount;
+    gameState.stormSequence += 1;
+    gameState.storms.push({
+      channelIndex,
+      remainingSeconds: level.stormDuration,
+    });
+    gameState.nextStormAt += level.stormInterval;
+    gameState.flashMessage = `Storm blocking channel ${channelIndex + 1}, move your rig!`;
+    gameState.flashSeconds = 2.5;
   }
 }
 
@@ -333,6 +395,16 @@ function drawInstructions() {
   context.fillText(instruction, 24, 235);
 }
 
+function drawFlashMessage() {
+  if (gameState.flashSeconds <= 0) {
+    return;
+  }
+
+  context.fillStyle = "#ffd166";
+  context.font = "bold 16px sans-serif";
+  context.fillText(gameState.flashMessage, 24, 260);
+}
+
 function drawControlsStrip() {
   context.fillStyle = "#091622";
   context.fillRect(0, 558, canvas.width, 42);
@@ -352,6 +424,11 @@ function restartLevel() {
   gameState.residual = 0;
   gameState.pressure = 0;
   gameState.remainingSeconds = level.duration;
+  gameState.storms = [];
+  gameState.stormSequence = 0;
+  gameState.nextStormAt = level.stormInterval;
+  gameState.flashMessage = "";
+  gameState.flashSeconds = 0;
   gameState.phase = "playing";
   gameState.endReason = "";
 }
@@ -408,7 +485,7 @@ function drawWaveGraphs() {
   const playerWave = getPlayerWave(gameState.strengthAngle, gameState.timingPosition, CONFIG.maxStrength);
   const badValueAt = spatialPhase => gameState.badWaveAmplitude
     * Math.sin(spatialPhase + gameState.badWavePhase);
-  const playerValueAt = spatialPhase => playerWave.strength
+  const playerValueAt = spatialPhase => (isChannelBlocked(gameState.selectedRig) ? 0 : playerWave.strength)
     * Math.sin(spatialPhase + playerWave.phase);
 
   context.fillStyle = "#132b3b";
@@ -436,6 +513,7 @@ function update(deltaSeconds) {
   gameState.elapsedSeconds += deltaSeconds;
   const level = getCurrentLevel();
   gameState.badWavePhase += deltaSeconds * CONFIG.driftSpeed * level.driftScale;
+  updateStorms(deltaSeconds);
   if (!level.strengthUnlocked) {
     const matchedStrength = Math.min(CONFIG.maxStrength, gameState.badWaveAmplitude) / CONFIG.maxStrength;
     gameState.strengthAngle = Math.acos(matchedStrength);
@@ -445,14 +523,19 @@ function update(deltaSeconds) {
     gameState.badWavePhase,
     gameState.strengthAngle,
     gameState.timingPosition,
-    CONFIG.maxStrength
+    isChannelBlocked(gameState.selectedRig) ? 0 : CONFIG.maxStrength
   );
   gameState.pressure = Math.max(0, Math.min(100,
     gameState.pressure + gameState.residual * CONFIG.k * deltaSeconds - CONFIG.relief * deltaSeconds
   ));
   gameState.remainingSeconds = Math.max(0, gameState.remainingSeconds - deltaSeconds);
 
-  if (gameState.pressure >= level.redline) {
+  const allChannelsBlocked = gameState.storms.length >= level.channelCount
+    && Array.from({ length: level.channelCount }, (_, index) => isChannelBlocked(index)).every(Boolean);
+  if (allChannelsBlocked && gameState.pressure >= level.redline * 0.75) {
+    gameState.phase = "lost";
+    gameState.endReason = "Storms closed the route while Pressure was high.";
+  } else if (gameState.pressure >= level.redline) {
     gameState.phase = "lost";
     gameState.endReason = "Pressure crossed the danger line.";
   } else if (gameState.remainingSeconds <= 0) {
@@ -553,8 +636,10 @@ function draw() {
   drawPressureGauge();
   drawInstructions();
   drawChannels();
+  drawStorms();
   drawRig();
   drawWaveGraphs();
+  drawFlashMessage();
   context.fillStyle = "#f4f1de";
   context.font = "16px sans-serif";
   context.fillText(`Time ${Math.ceil(gameState.remainingSeconds)}s`, 560, 102);
