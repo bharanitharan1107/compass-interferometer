@@ -12,11 +12,113 @@ const screenFlash = document.getElementById("screenFlash");
 
 let soundEnabled = true;
 let lastStatusText = "";
+let audioContext = null;
+let masterGain = null;
+
+const SOUND_CONFIG = {
+  masterVolume: 0.14,
+  mutedVolume: 0,
+  envelopeFloor: 0.0001,
+  attackSeconds: 0.015,
+  effects: {
+    cancel: {
+      waveform: "square",
+      startFrequency: 620,
+      endFrequency: 920,
+      durationSeconds: 0.12,
+      volume: 0.12,
+    },
+    leak: {
+      waveform: "sawtooth",
+      startFrequency: 220,
+      endFrequency: 70,
+      durationSeconds: 0.28,
+      volume: 0.1,
+    },
+    storm: {
+      waveform: "square",
+      startFrequency: 360,
+      endFrequency: 580,
+      durationSeconds: 0.2,
+      volume: 0.09,
+    },
+    win: {
+      waveform: "square",
+      startFrequency: 440,
+      endFrequency: 880,
+      durationSeconds: 0.32,
+      volume: 0.1,
+    },
+    fail: {
+      waveform: "sawtooth",
+      startFrequency: 180,
+      endFrequency: 65,
+      durationSeconds: 0.4,
+      volume: 0.1,
+    },
+  },
+};
 
 function updateSoundToggle() {
   soundToggleButton.setAttribute("aria-pressed", String(soundEnabled));
   soundToggleButton.setAttribute("aria-label", soundEnabled ? "Turn sound off" : "Turn sound on");
   soundToggleButton.textContent = soundEnabled ? "SND +" : "SND -";
+}
+
+function syncSoundOutput() {
+  if (!soundEnabled) {
+    if (masterGain) {
+      masterGain.gain.setValueAtTime(SOUND_CONFIG.mutedVolume, audioContext.currentTime);
+    }
+    updateSoundToggle();
+    return;
+  }
+
+  if (!audioContext) {
+    audioContext = new window.AudioContext();
+    masterGain = audioContext.createGain();
+    masterGain.connect(audioContext.destination);
+  }
+  masterGain.gain.setValueAtTime(SOUND_CONFIG.masterVolume, audioContext.currentTime);
+  if (audioContext.state === "suspended") {
+    audioContext.resume().catch(error => {
+      soundEnabled = false;
+      masterGain.gain.setValueAtTime(SOUND_CONFIG.mutedVolume, audioContext.currentTime);
+      updateSoundToggle();
+      console.error("Unable to resume Web Audio.", error);
+    });
+  }
+  updateSoundToggle();
+}
+
+function playSound(effectName) {
+  if (!soundEnabled || !audioContext || audioContext.state !== "running") {
+    return;
+  }
+
+  const effect = SOUND_CONFIG.effects[effectName];
+  const startTime = audioContext.currentTime;
+  const oscillator = audioContext.createOscillator();
+  const effectGain = audioContext.createGain();
+  oscillator.type = effect.waveform;
+  oscillator.frequency.setValueAtTime(effect.startFrequency, startTime);
+  oscillator.frequency.exponentialRampToValueAtTime(
+    effect.endFrequency,
+    startTime + effect.durationSeconds
+  );
+  effectGain.gain.setValueAtTime(SOUND_CONFIG.envelopeFloor, startTime);
+  effectGain.gain.exponentialRampToValueAtTime(
+    effect.volume,
+    startTime + SOUND_CONFIG.attackSeconds
+  );
+  effectGain.gain.exponentialRampToValueAtTime(
+    SOUND_CONFIG.envelopeFloor,
+    startTime + effect.durationSeconds
+  );
+  oscillator.connect(effectGain);
+  effectGain.connect(masterGain);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + effect.durationSeconds);
 }
 
 updateSoundToggle();
@@ -102,7 +204,7 @@ function startFromWelcome(enableSound) {
   soundEnabled = enableSound;
   soundOnButton.classList.toggle("is-selected", enableSound);
   soundOffButton.classList.toggle("is-selected", !enableSound);
-  updateSoundToggle();
+  syncSoundOutput();
   welcomeScreen.hidden = true;
   restartLevel();
 }
@@ -111,7 +213,7 @@ soundOnButton.addEventListener("click", () => startFromWelcome(true));
 soundOffButton.addEventListener("click", () => startFromWelcome(false));
 soundToggleButton.addEventListener("click", () => {
   soundEnabled = !soundEnabled;
-  updateSoundToggle();
+  syncSoundOutput();
 });
 
 const GAMEPLAY_CONFIG = {
@@ -465,6 +567,7 @@ function updateRipples(deltaSeconds) {
       ripple.passedSplitter = true;
       ripple.cancelled = isRippleCancelled(ripple);
       if (ripple.cancelled) {
+        playSound("cancel");
         gameState.eventMessage = "RIPPLE CANCELLED";
         gameState.eventType = "cancelled";
         gameState.eventX = Math.round(ripple.x);
@@ -472,6 +575,7 @@ function updateRipples(deltaSeconds) {
         gameState.eventRemainingSeconds = GAMEPLAY_CONFIG.eventFeedback.durationSeconds;
         return false;
       }
+      playSound("leak");
       gameState.pressure += GAMEPLAY_CONFIG.pressure.leakPerRipple;
       gameState.eventMessage = `LEAKED RIPPLE: +${GAMEPLAY_CONFIG.pressure.leakPerRipple}% PRESSURE`;
       gameState.eventType = "leak";
@@ -899,6 +1003,7 @@ function updateStorms(deltaSeconds) {
   const level = getCurrentLevel();
 
   if (gameState.stormPhase === "idle" && gameState.elapsedSeconds >= gameState.nextStormAt) {
+    playSound("storm");
     gameState.stormPhase = "warning";
     gameState.stormRemainingSeconds = GAMEPLAY_CONFIG.storm.warningSeconds;
     gameState.nextStormAt += level.stormGapSeconds;
@@ -937,9 +1042,11 @@ function update(deltaSeconds) {
   gameState.remainingSeconds = Math.max(0, level.durationSeconds - gameState.elapsedSeconds);
 
   if (gameState.pressure > GAMEPLAY_CONFIG.pressure.redline) {
+    playSound("fail");
     gameState.phase = "lost";
     gameState.endReason = `Pressure rose above the ${GAMEPLAY_CONFIG.pressure.redline}% redline.`;
   } else if (gameState.remainingSeconds <= 0) {
+    playSound("win");
     gameState.phase = "won";
     gameState.endReason = "You kept Pressure below redline for the full route.";
   }
