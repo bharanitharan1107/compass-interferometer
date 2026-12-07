@@ -131,18 +131,6 @@ const GAMEPLAY_CONFIG = {
     redline: 40,
     greenMaximum: 25,
     leakPerRipple: 10,
-    gauge: {
-      left: 560,
-      top: 142,
-      width: 200,
-      height: 20,
-      labelOffset: 10,
-      redlineLabelOffset: 16,
-      markerWidth: 3,
-      markerHeightPadding: 5,
-      scaleLabelOffset: 32,
-      scaleFontSize: 11,
-    },
   },
   energy: {
     start: 100,
@@ -274,6 +262,20 @@ const HUD_CONFIG = {
     right: 776,
     top: 30,
   },
+  pressureGauge: {
+    centerX: 660,
+    centerY: 300,
+    radius: 68,
+    blockCount: 21,
+    blockSize: 8,
+    redlineBlockSize: 12,
+    needleLength: 54,
+    needleSteps: 14,
+    needlePixelSize: 4,
+    hubSize: 10,
+    valueLabelOffset: 28,
+    redlineLabelOffset: 50,
+  },
 };
 
 canvas.width = GAMEPLAY_CONFIG.canvas.width;
@@ -312,6 +314,10 @@ function getCurrentIntensity() {
   const intensity = GAMEPLAY_CONFIG.intensity;
   const elapsedSteps = Math.floor(gameState.elapsedSeconds / intensity.stepSeconds);
   return Math.min(intensity.maximumSteps, intensity.initialSteps + elapsedSteps);
+}
+
+function getThemeColor(token) {
+  return getComputedStyle(document.documentElement).getPropertyValue(token).trim();
 }
 
 function drawChannels() {
@@ -460,59 +466,78 @@ function drawRipples() {
 
 function drawPressureGauge() {
   const pressure = GAMEPLAY_CONFIG.pressure;
-  const gauge = pressure.gauge;
-  const filledWidth = gauge.width
-    * Math.min(gameState.pressure, pressure.gaugeMaximum) / pressure.gaugeMaximum;
-  const dangerX = gauge.left + gauge.width * pressure.redline / pressure.gaugeMaximum;
-  const greenWidth = gauge.width * pressure.greenMaximum / pressure.gaugeMaximum;
-  const amberWidth = gauge.width * (pressure.redline - pressure.greenMaximum) / pressure.gaugeMaximum;
-  const fillColor = gameState.pressure <= pressure.greenMaximum
-    ? "#62d68b"
-    : gameState.pressure <= pressure.redline
-      ? "#d3a255"
-      : "#ff675e";
+  const gauge = HUD_CONFIG.pressureGauge;
+  const greenColor = getThemeColor("--cancel-flash");
+  const amberColor = getThemeColor("--warning-color");
+  const dangerColor = getThemeColor("--danger-color");
+  const needleColor = getThemeColor("--screen-text-color");
+  const clampedPressure = Math.max(pressure.start, Math.min(gameState.pressure, pressure.gaugeMaximum));
+  const pressureRatio = clampedPressure / pressure.gaugeMaximum;
+  const needleAngle = Math.PI + pressureRatio * Math.PI;
+  const redlineRatio = pressure.redline / pressure.gaugeMaximum;
+  const redlineAngle = Math.PI + redlineRatio * Math.PI;
 
-  context.fillStyle = "#f4f1de";
-  context.font = "16px sans-serif";
-  context.fillText(`Pressure ${Math.round(gameState.pressure)}%`, gauge.left, gauge.top - gauge.labelOffset);
-  context.fillStyle = "#233947";
-  context.fillRect(gauge.left, gauge.top, gauge.width, gauge.height);
-  context.fillStyle = "#397b62";
-  context.fillRect(gauge.left, gauge.top, greenWidth, gauge.height);
-  context.fillStyle = "#98713e";
-  context.fillRect(gauge.left + greenWidth, gauge.top, amberWidth, gauge.height);
-  context.fillStyle = "#ff675e";
-  context.fillRect(dangerX, gauge.top, gauge.width - (dangerX - gauge.left), gauge.height);
-  context.fillStyle = fillColor;
-  context.fillRect(gauge.left, gauge.top, filledWidth, gauge.height);
-  context.strokeStyle = "#f4f1de";
-  context.lineWidth = 2;
-  context.strokeRect(gauge.left, gauge.top, gauge.width, gauge.height);
-  context.fillStyle = "#ff9a91";
+  for (let block = 0; block < gauge.blockCount; block += 1) {
+    const blockRatio = block / (gauge.blockCount - 1);
+    const blockPressure = blockRatio * pressure.gaugeMaximum;
+    const angle = Math.PI + blockRatio * Math.PI;
+    const x = Math.round(gauge.centerX + Math.cos(angle) * gauge.radius);
+    const y = Math.round(gauge.centerY + Math.sin(angle) * gauge.radius);
+    const blockColor = blockPressure <= pressure.greenMaximum
+      ? greenColor
+      : blockPressure <= pressure.redline
+        ? amberColor
+        : dangerColor;
+    context.fillStyle = blockColor;
+    context.fillRect(
+      x - gauge.blockSize / 2,
+      y - gauge.blockSize / 2,
+      gauge.blockSize,
+      gauge.blockSize
+    );
+  }
+
+  const redlineX = Math.round(gauge.centerX + Math.cos(redlineAngle) * gauge.radius);
+  const redlineY = Math.round(gauge.centerY + Math.sin(redlineAngle) * gauge.radius);
+  context.fillStyle = dangerColor;
   context.fillRect(
-    dangerX - gauge.markerWidth / 2,
-    gauge.top - gauge.markerHeightPadding,
-    gauge.markerWidth,
-    gauge.height + gauge.markerHeightPadding * 2
+    redlineX - gauge.redlineBlockSize / 2,
+    redlineY - gauge.redlineBlockSize / 2,
+    gauge.redlineBlockSize,
+    gauge.redlineBlockSize
   );
-  context.font = `${gauge.scaleFontSize}px sans-serif`;
+
+  for (let step = 0; step <= gauge.needleSteps; step += 1) {
+    const distance = gauge.needleLength * step / gauge.needleSteps;
+    const x = Math.round(gauge.centerX + Math.cos(needleAngle) * distance);
+    const y = Math.round(gauge.centerY + Math.sin(needleAngle) * distance);
+    context.fillStyle = needleColor;
+    context.fillRect(
+      x - gauge.needlePixelSize / 2,
+      y - gauge.needlePixelSize / 2,
+      gauge.needlePixelSize,
+      gauge.needlePixelSize
+    );
+  }
+
+  context.fillStyle = needleColor;
+  context.fillRect(
+    gauge.centerX - gauge.hubSize / 2,
+    gauge.centerY - gauge.hubSize / 2,
+    gauge.hubSize,
+    gauge.hubSize
+  );
   context.textAlign = "center";
-  context.fillText(`${pressure.start}%`, gauge.left, gauge.top + gauge.height + gauge.scaleLabelOffset);
-  context.fillText(
-    `${pressure.greenMaximum}%`,
-    gauge.left + greenWidth,
-    gauge.top + gauge.height + gauge.scaleLabelOffset
-  );
-  context.fillText(
-    `${pressure.gaugeMaximum}%`,
-    gauge.left + gauge.width,
-    gauge.top + gauge.height + gauge.scaleLabelOffset
-  );
-  context.font = "12px sans-serif";
+  context.font = "bold 16px sans-serif";
+  context.fillStyle = needleColor;
+  context.fillText(`Pressure ${Math.round(gameState.pressure)}%`,
+    gauge.centerX, gauge.centerY + gauge.valueLabelOffset);
+  context.font = "bold 12px sans-serif";
+  context.fillStyle = dangerColor;
   context.fillText(
     `REDLINE ${pressure.redline}%`,
-    dangerX,
-    gauge.top + gauge.height + gauge.redlineLabelOffset
+    gauge.centerX,
+    gauge.centerY + gauge.redlineLabelOffset
   );
   context.textAlign = "left";
 }
