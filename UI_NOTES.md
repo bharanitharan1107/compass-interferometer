@@ -2,8 +2,8 @@
 
 ## Project files
 
-- `index.html` is the complete page shell. It contains the 800x600 `gameCanvas`, its accessible fallback label, the stylesheet link, and the deferred `game.js` script.
-- `style.css` supplies the centered page layout, dark background, system font, and responsive canvas sizing.
+- `index.html` is the complete page shell. It contains the handheld bezel/title plate, corner badge canvases, the 800x600 `gameCanvas`, a welcome screen with sound-choice buttons, the font and stylesheet links, and the deferred `game.js` script.
+- `style.css` supplies design tokens, light/dark variants, the bezel, title plate, CRT screen and scanlines, welcome layout, loader styling, and responsive canvas sizing.
 - `game.js` contains the game state, level configuration, simulation, pointer and keyboard input, all Canvas drawing, and the animation loop.
 - `README.md` documents the current game rules, controls, levels, and tuning.
 - `NOTES.md` records the prior G1155 implementation map and tuning decisions.
@@ -12,22 +12,22 @@
 
 ## UI and interaction locations
 
-- **HTML shell:** `index.html` has one main element and one canvas. There are no HTML menus, buttons, or status-bar components.
-- **CSS and visual theme:** `style.css` has a minimal dark page, centered 800px-wide main container, and a canvas that scales to its container while preserving its intrinsic aspect ratio.
+- **HTML shell:** `index.html` has a main handheld frame, title plate, two pixel compass badges, a screen wrapper with the game canvas and scanline layer, and an accessible welcome screen with sound-choice buttons.
+- **CSS and visual theme:** `style.css` defines retro-handheld color tokens, light/dark variants, the pixel font fallback, bezel, title plate, scanlines, welcome controls, and responsive screen frame.
 - **Canvas rendering:** `draw()` in `game.js` composes the heading, level/time labels, pressure and energy gauges, hint, channel, ripples, splitter, storm/event banners, state overlay, and controls strip. Rendering helpers such as `drawChannels()`, `drawRipples()`, `drawPressureGauge()`, `drawEnergyGauge()`, and `drawPhaseOverlay()` are in the same file.
 - **HUD:** The game draws level and elapsed-time text, remaining time, an intensity number, a horizontal pressure gauge with numeric labels and a redline marker, and an energy bar. The control instructions are painted into the bottom of the canvas.
-- **Menus and cards:** The game starts with a level briefing rendered by `drawPhaseOverlay()`. The same helper draws cleared, failed, and final-clear cards. `drawInstructions()` supplies the Level 1 hint.
+- **Menus and cards:** The welcome HTML screen is shown first. `startFromWelcome()` stores the selected sound preference and starts play; the level briefing remains rendered by `drawPhaseOverlay()` for subsequent visits. That helper also draws cleared, failed, and final-clear cards. `drawInstructions()` supplies the Level 1 hint.
 - **Input:** `handlePointerMove()` maps pointer coordinates through the canvas bounds and moves the splitter target. `handleKeyDown()` and `handleKeyUp()` process movement, retry, and progression. `handleCanvasClick()` starts, retries, or advances depending on the current phase.
-- **Sound:** No audio or sound-effect code exists in the current project.
+- **Sound:** The welcome screen stores the selected sound preference in `soundEnabled`. WebAudio effects and the persistent sound-toggle/status bar are not yet implemented.
 
 ## Current UI behavior
 
-- A level-intro card appears before play. Press Enter or click the canvas to begin.
+- A welcome screen offers SOUND ON/OFF and starts the first level. The existing level-intro card remains in the game flow for later levels.
 - The play view uses a dark-blue background and a single outlined vertical channel. Ripples are smooth outlined circles; the splitter is a plain white rectangle.
 - Pressure is shown on a horizontal bar with a redline indicator and percentage labels. Energy is shown as a horizontal fill bar.
 - Storm and ripple events appear as short centered banners. There is no persistent live status line beyond the in-canvas HUD and control strip.
-- The canvas contains the title and all labels; there is no separate title plate, badge, welcome/settings screen, segmented timer, tutorial panel, or HTML sound toggle.
-- The page currently has no custom theme tokens, pixel font, scanline overlay, pixel compass art, explicit focusable controls, or reduced-motion styling.
+- A centered title plate and two original pixel compass badges frame the screen. The welcome panel contains its own compass icon, short instructions, segmented loader, and sound-selection buttons.
+- A static scanline overlay sits above the game canvas and does not intercept pointer input. The loader animation is disabled under reduced-motion preferences.
 - The current canvas is 800x600 internally and fluidly scaled by CSS. Its game pointer handling accounts for the canvas's displayed size.
 
 ## Restyling boundaries and recorded choices

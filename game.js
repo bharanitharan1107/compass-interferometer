@@ -3,6 +3,11 @@ const context = canvas.getContext("2d");
 const roundCompassBadge = document.getElementById("roundCompassBadge");
 const squareCompassBadge = document.getElementById("squareCompassBadge");
 const welcomeCompass = document.getElementById("welcomeCompass");
+const welcomeScreen = document.getElementById("welcomeScreen");
+const soundOnButton = document.getElementById("soundOnButton");
+const soundOffButton = document.getElementById("soundOffButton");
+
+let soundEnabled = true;
 
 function createCompassPixelGrid() {
   const grid = Array.from({ length: 16 }, () => Array(16).fill(""));
@@ -80,6 +85,17 @@ drawCompassBadge(welcomeCompass, {
   tail: "#ffb347",
   center: "#f5f8ff",
 }, true);
+
+function startFromWelcome(enableSound) {
+  soundEnabled = enableSound;
+  soundOnButton.classList.toggle("is-selected", enableSound);
+  soundOffButton.classList.toggle("is-selected", !enableSound);
+  welcomeScreen.hidden = true;
+  restartLevel();
+}
+
+soundOnButton.addEventListener("click", () => startFromWelcome(true));
+soundOffButton.addEventListener("click", () => startFromWelcome(false));
 
 const GAMEPLAY_CONFIG = {
   canvas: {
@@ -738,6 +754,10 @@ function update(deltaSeconds) {
 
 function handleKeyDown(event) {
   const key = event.key.toLowerCase();
+
+  if (!welcomeScreen.hidden) {
+    return;
+  }
 
   if (key === "r") {
     restartLevel();
