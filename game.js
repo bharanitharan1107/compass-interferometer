@@ -2,6 +2,7 @@ const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
 const roundCompassBadge = document.getElementById("roundCompassBadge");
 const squareCompassBadge = document.getElementById("squareCompassBadge");
+const welcomeCompass = document.getElementById("welcomeCompass");
 
 function createCompassPixelGrid() {
   const grid = Array.from({ length: 16 }, () => Array(16).fill(""));
@@ -70,6 +71,14 @@ drawCompassBadge(squareCompassBadge, {
   needle: "#0d2d4d",
   tail: "#2677a8",
   center: "#0d2d4d",
+}, true);
+drawCompassBadge(welcomeCompass, {
+  background: "#152c48",
+  ring: "#ffb347",
+  mark: "#6fe0ff",
+  needle: "#f5f8ff",
+  tail: "#ffb347",
+  center: "#f5f8ff",
 }, true);
 
 const GAMEPLAY_CONFIG = {

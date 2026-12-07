@@ -27,6 +27,26 @@
           Your browser does not support HTML Canvas.
         </canvas>
         <div class="scanline-overlay" aria-hidden="true"></div>
+        <section id="welcomeScreen" class="welcome-screen" aria-labelledby="welcomeTitle" hidden>
+          <canvas id="welcomeCompass" width="16" height="16" role="img" aria-label="Pixel compass"></canvas>
+          <h2 id="welcomeTitle">WELCOME TO THE AZIMUTH NEEDLE</h2>
+          <div class="welcome-copy">
+            <p>SLIDE THE SPLITTER TO CANCEL RIPPLES.</p>
+            <p>KEEP THE PRESSURE UNDER THE REDLINE.</p>
+          </div>
+          <div class="segment-loader" aria-label="Ready">
+            <span class="loader-segment"></span><span class="loader-segment"></span>
+            <span class="loader-segment"></span><span class="loader-segment"></span>
+            <span class="loader-segment"></span><span class="loader-segment"></span>
+            <span class="loader-segment"></span><span class="loader-segment"></span>
+            <span class="loader-segment"></span><span class="loader-segment"></span>
+          </div>
+          <p class="welcome-prompt">CHOOSE YOUR SETTINGS AND START</p>
+          <div class="welcome-actions">
+            <button id="soundOnButton" class="sound-choice is-selected" type="button">SOUND ON</button>
+            <button id="soundOffButton" class="sound-choice" type="button">SOUND OFF</button>
+          </div>
+        </section>
       </div>
     </main>
     <script src="game.js" defer></script>
