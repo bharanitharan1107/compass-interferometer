@@ -744,10 +744,6 @@ function draw() {
   context.fillStyle = "#102235";
   context.fillRect(0, 0, canvas.width, canvas.height);
 
-  context.fillStyle = "#f4f1de";
-  context.font = "bold 32px sans-serif";
-  context.fillText("Azimuth Needle", 40, 70);
-
   context.font = "18px sans-serif";
   context.fillText(`Elapsed: ${gameState.elapsedSeconds.toFixed(1)} seconds`, 560, 80);
   context.fillText(`Level ${gameState.levelIndex + 1}: ${getCurrentLevel().name}`, 24, 195);
