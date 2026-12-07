@@ -1,10 +1,10 @@
-# Azimuth Needle
+# Azimuth Protocol
 
-Azimuth Needle is a single-screen Canvas game about operating an interferometer on a sea chart. Guide a white splitter along one narrow channel to cancel falling ripples before they leak Pressure into the ship's route.
+Azimuth Protocol is a single-screen Canvas game about operating an interferometer on a sea chart. Guide a white splitter along one narrow channel to cancel falling ripples before they leak Pressure into the ship's route.
 
 ## Run the game
 
-Open `index.html` in a modern browser. The game uses plain HTML, CSS, and JavaScript with no dependencies, build step, or external assets.
+Open `index.html` in a modern browser. The game uses plain HTML, CSS, and JavaScript with no dependencies or build step. It loads Silkscreen from Google Fonts when available and falls back to Courier New; all artwork is drawn in code.
 
 ## How to play in 30 seconds
 
@@ -26,6 +26,24 @@ The first level shows a short hint for its first 12 seconds. The pressure gauge 
 | `Space` or click | Retry the same level after failure |
 
 The controls remain visible along the bottom of the screen.
+
+## Pixel handheld screenshots
+
+These captures show the running game and the how-to-play guide at two viewport widths:
+
+### 360px viewport
+
+![Azimuth Protocol running at a 360px viewport](screenshots/azimuth-protocol-360.png)
+
+### 1200px viewport
+
+![Azimuth Protocol running at a 1200px viewport](screenshots/azimuth-protocol-1200.png)
+
+## Changing the design tokens
+
+The shared handheld colors, font stack, and letter spacing are CSS custom properties near the top of `style.css`, inside `:root`. Change tokens such as `--page-background`, `--bezel-color`, `--ink-color`, `--screen-background`, `--text-color`, and `--accent-color` to restyle the page without touching gameplay. The light-theme overrides are grouped under `@media (prefers-color-scheme: light)`; adjust those values too when a token has a separate light palette. Keep text and focus colors high-contrast against their backgrounds.
+
+Some Canvas colors read these CSS tokens through `getThemeColor()` in `game.js`; the remaining fixed Canvas colors are defined alongside their drawing helpers. Gameplay tuning remains separate in `GAMEPLAY_CONFIG`.
 
 ## Levels
 
