@@ -10,6 +10,8 @@
   --bezel-shadow: #2677a8;
   --ink-color: #0d2d4d;
   --screen-background: radial-gradient(circle at center, #26323b 0%, #12181d 100%);
+  --screen-text-color: #cfe9ff;
+  --screen-accent-color: #8fe3ff;
   --text-color: #cfe9ff;
   --accent-color: #8fe3ff;
   --warning-color: #ffd166;
@@ -81,9 +83,9 @@ main {
   max-width: 100%;
   margin: -38px auto 16px;
   padding: 8px 18px;
-  border: 3px solid var(--accent-color);
+  border: 3px solid var(--screen-accent-color);
   background: var(--ink-color);
-  color: var(--accent-color);
+  color: var(--screen-accent-color);
   text-align: center;
   text-transform: uppercase;
 }
@@ -114,7 +116,7 @@ main {
   border: 3px solid var(--ink-color);
   background: var(--ink-color);
   box-shadow: inset 3px 3px 0 rgb(91 184 222 / 25%);
-  color: var(--text-color);
+  color: var(--screen-text-color);
   text-transform: uppercase;
 }
 
@@ -131,9 +133,9 @@ main {
   width: 48px;
   min-width: 48px;
   height: 48px;
-  border: 3px solid var(--accent-color);
+  border: 3px solid var(--screen-accent-color);
   background: #152c48;
-  color: var(--text-color);
+  color: var(--screen-text-color);
   font: inherit;
   font-size: 0.5rem;
   letter-spacing: 0;
@@ -173,9 +175,9 @@ main {
   gap: 12px;
   overflow: auto;
   padding: clamp(12px, 4vw, 32px);
-  border: 3px solid var(--panel-border);
+  border: 3px solid var(--screen-accent-color);
   background: var(--screen-background);
-  color: var(--text-color);
+  color: var(--screen-text-color);
   text-align: center;
   text-transform: uppercase;
 }
@@ -208,7 +210,7 @@ main {
   grid-template-columns: repeat(10, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
-  border: 2px solid var(--accent-color);
+  border: 2px solid var(--screen-accent-color);
 }
 
 .loader-segment {
@@ -231,7 +233,7 @@ main {
 
 @keyframes loader-segment-pulse {
   0%, 15% {
-    background: var(--accent-color);
+    background: var(--screen-accent-color);
     box-shadow: inset 0 0 0 2px var(--bezel-highlight);
   }
 
@@ -242,7 +244,7 @@ main {
 }
 
 .welcome-prompt {
-  color: var(--accent-color);
+  color: var(--screen-accent-color);
   font-size: clamp(0.55rem, 2vw, 0.75rem);
 }
 
@@ -257,9 +259,9 @@ main {
   min-width: 120px;
   min-height: 44px;
   padding: 8px 12px;
-  border: 3px solid var(--accent-color);
+  border: 3px solid var(--screen-accent-color);
   background: var(--ink-color);
-  color: var(--text-color);
+  color: var(--screen-text-color);
   font: inherit;
   font-size: 0.65rem;
   letter-spacing: 1px;
@@ -268,14 +270,14 @@ main {
 }
 
 .sound-choice.is-selected {
-  background: var(--accent-color);
+  background: var(--screen-accent-color);
   color: var(--ink-color);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .loader-segment {
     animation: none;
-    background: var(--accent-color);
+    background: var(--screen-accent-color);
     box-shadow: none;
   }
 }

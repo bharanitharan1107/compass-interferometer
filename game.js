@@ -931,6 +931,7 @@ function draw() {
   context.fillStyle = "#102235";
   context.fillRect(0, 0, canvas.width, canvas.height);
 
+  context.fillStyle = "#f4f1de";
   context.font = "18px sans-serif";
   context.fillText(`Level ${gameState.levelIndex + 1}: ${getCurrentLevel().name}`,
     HUD_CONFIG.levelLabel.left, HUD_CONFIG.levelLabel.top);
@@ -939,6 +940,7 @@ function draw() {
     HUD_CONFIG.timeLabel.right, HUD_CONFIG.timeLabel.top);
   context.textAlign = "left";
   drawProgressBar();
+  context.fillStyle = "#f4f1de";
   context.fillText(`Intensity ${getCurrentIntensity()}`, 560, 212);
 
   drawPressureGauge();
