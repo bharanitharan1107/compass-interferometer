@@ -1,5 +1,6 @@
 const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
+context.letterSpacing = "1px";
 const roundCompassBadge = document.getElementById("roundCompassBadge");
 const squareCompassBadge = document.getElementById("squareCompassBadge");
 const welcomeCompass = document.getElementById("welcomeCompass");
@@ -444,6 +445,15 @@ function getThemeColor(token) {
   return getComputedStyle(document.documentElement).getPropertyValue(token).trim();
 }
 
+function drawText(text, x, y, maxWidth) {
+  const label = String(text).toUpperCase();
+  if (maxWidth === undefined) {
+    context.fillText(label, x, y);
+  } else {
+    context.fillText(label, x, y, maxWidth);
+  }
+}
+
 function drawChannels() {
   const channel = GAMEPLAY_CONFIG.channel;
   const width = channel.right - channel.left;
@@ -472,8 +482,8 @@ function drawChannels() {
   context.setLineDash([]);
 
   context.fillStyle = "#8ab8b8";
-  context.font = "14px sans-serif";
-  context.fillText("RIPPLE CHANNEL", channel.left + 12, channel.top + 24);
+  context.font = '14px "Silkscreen", "Courier New", monospace';
+  drawText("RIPPLE CHANNEL", channel.left + 12, channel.top + 24);
 }
 
 function drawMover() {
@@ -704,13 +714,13 @@ function drawPressureGauge() {
     gauge.hubSize
   );
   context.textAlign = "center";
-  context.font = "bold 16px sans-serif";
+  context.font = 'bold 16px "Silkscreen", "Courier New", monospace';
   context.fillStyle = needleColor;
-  context.fillText(`Pressure ${Math.round(gameState.pressure)}%`,
+  drawText(`Pressure ${Math.round(gameState.pressure)}%`,
     gauge.centerX, gauge.centerY + gauge.valueLabelOffset);
-  context.font = "bold 12px sans-serif";
+  context.font = 'bold 12px "Silkscreen", "Courier New", monospace';
   context.fillStyle = dangerColor;
-  context.fillText(
+  drawText(
     `REDLINE ${pressure.redline}%`,
     gauge.centerX,
     gauge.centerY + gauge.redlineLabelOffset
@@ -730,9 +740,9 @@ function drawEnergyGauge() {
       : "#3eaaa0";
 
   context.fillStyle = "#f4f1de";
-  context.font = "16px sans-serif";
+  context.font = '16px "Silkscreen", "Courier New", monospace';
   const slowLabel = gameState.energy <= 0 ? " · Movement slowed" : "";
-  context.fillText(
+  drawText(
     `Energy ${Math.round(gameState.energy)}%${slowLabel}`,
     bar.left,
     bar.top - bar.labelOffset
@@ -787,15 +797,15 @@ function drawPhaseOverlay() {
   if (isIntro) {
     const level = getCurrentLevel();
     context.font = '16px "Silkscreen", "Courier New", monospace';
-    context.fillText(`LEVEL ${gameState.levelIndex + 1} BRIEFING`, canvas.width / 2, 190, card.width - 40);
+    drawText(`LEVEL ${gameState.levelIndex + 1} BRIEFING`, canvas.width / 2, 190, card.width - 40);
     context.font = 'bold 34px "Silkscreen", "Courier New", monospace';
-    context.fillText(level.name.toUpperCase(), canvas.width / 2, 245, card.width - 40);
+    drawText(level.name, canvas.width / 2, 245, card.width - 40);
     context.fillStyle = getThemeColor("--screen-text-color");
     context.font = '20px "Silkscreen", "Courier New", monospace';
-    context.fillText(level.objective[0].toUpperCase(), canvas.width / 2, 300, card.width - 40);
-    context.fillText(level.objective[1].toUpperCase(), canvas.width / 2, 334, card.width - 40);
+    drawText(level.objective[0], canvas.width / 2, 300, card.width - 40);
+    drawText(level.objective[1], canvas.width / 2, 334, card.width - 40);
     context.font = '16px "Silkscreen", "Courier New", monospace';
-    context.fillText("ENTER OR CLICK TO BEGIN", canvas.width / 2, 405, card.width - 40);
+    drawText("ENTER OR CLICK TO BEGIN", canvas.width / 2, 405, card.width - 40);
   } else {
     const title = gameState.phase === "lost"
       ? "Level failed"
@@ -810,11 +820,11 @@ function drawPhaseOverlay() {
     context.fillStyle = gameState.phase === "lost" ? "#ff8178" : "#62d68b";
     context.fillStyle = getThemeColor("--screen-accent-color");
     context.font = 'bold 38px "Silkscreen", "Courier New", monospace';
-    context.fillText(title.toUpperCase(), canvas.width / 2, 245, card.width - 40);
+    drawText(title, canvas.width / 2, 245, card.width - 40);
     context.fillStyle = getThemeColor("--screen-text-color");
     context.font = '20px "Silkscreen", "Courier New", monospace';
-    context.fillText(gameState.endReason.toUpperCase(), canvas.width / 2, 295, card.width - 40);
-    context.fillText(prompt.toUpperCase(), canvas.width / 2, 355, card.width - 40);
+    drawText(gameState.endReason, canvas.width / 2, 295, card.width - 40);
+    drawText(prompt, canvas.width / 2, 355, card.width - 40);
   }
 
   context.textAlign = "left";
@@ -825,9 +835,9 @@ function drawInstructions() {
     return;
   }
   context.fillStyle = "#f4f1de";
-  context.font = `bold ${GAMEPLAY_CONFIG.hint.fontSize}px sans-serif`;
+  context.font = `bold ${GAMEPLAY_CONFIG.hint.fontSize}px "Silkscreen", "Courier New", monospace`;
   GAMEPLAY_CONFIG.hint.firstLevelLines.forEach((line, index) => {
-    context.fillText(
+    drawText(
       line,
       GAMEPLAY_CONFIG.hint.left,
       GAMEPLAY_CONFIG.hint.top + index * GAMEPLAY_CONFIG.hint.lineSpacing
@@ -854,9 +864,9 @@ function drawStormBanner() {
       : "#7f3b39";
   context.fillRect((canvas.width - banner.width) / 2, banner.top, banner.width, banner.height);
   context.fillStyle = "#f4f1de";
-  context.font = "bold 16px sans-serif";
+  context.font = 'bold 16px "Silkscreen", "Courier New", monospace';
   context.textAlign = "center";
-  context.fillText(text, canvas.width / 2, banner.top + 22);
+  drawText(text, canvas.width / 2, banner.top + 22);
   context.textAlign = "left";
 }
 
@@ -870,9 +880,9 @@ function drawEventBanner() {
   context.fillStyle = color;
   context.fillRect((canvas.width - banner.width) / 2, banner.top, banner.width, banner.height);
   context.fillStyle = "#f4f1de";
-  context.font = "bold 14px sans-serif";
+  context.font = 'bold 14px "Silkscreen", "Courier New", monospace';
   context.textAlign = "center";
-  context.fillText(gameState.eventMessage, canvas.width / 2, banner.top + 19);
+  drawText(gameState.eventMessage, canvas.width / 2, banner.top + 19);
   context.textAlign = "left";
 }
 
@@ -909,9 +919,9 @@ function drawControlsStrip() {
   context.fillStyle = "#091622";
   context.fillRect(0, 558, canvas.width, 42);
   context.fillStyle = "#d7e4dc";
-  context.font = "12px sans-serif";
-  context.fillText("Mouse over channel: move splitter    Left/Right or A/D: move", 18, 576);
-  context.fillText("R: Restart current level    Enter: Begin / Continue    Space or click: Retry after failure", 18, 594);
+  context.font = '12px "Silkscreen", "Courier New", monospace';
+  drawText("Mouse over channel: move splitter    Left/Right or A/D: move", 18, 576);
+  drawText("R: Restart current level    Enter: Begin / Continue    Space or click: Retry after failure", 18, 594);
 }
 
 function restartLevel() {
@@ -1146,16 +1156,16 @@ function draw() {
   context.fillRect(0, 0, canvas.width, canvas.height);
 
   context.fillStyle = "#f4f1de";
-  context.font = "18px sans-serif";
-  context.fillText(`Level ${gameState.levelIndex + 1}: ${getCurrentLevel().name}`,
+  context.font = '18px "Silkscreen", "Courier New", monospace';
+  drawText(`Level ${gameState.levelIndex + 1}: ${getCurrentLevel().name}`,
     HUD_CONFIG.levelLabel.left, HUD_CONFIG.levelLabel.top);
   context.textAlign = "right";
-  context.fillText(`Time ${Math.ceil(gameState.remainingSeconds)}s`,
+  drawText(`Time ${Math.ceil(gameState.remainingSeconds)}s`,
     HUD_CONFIG.timeLabel.right, HUD_CONFIG.timeLabel.top);
   context.textAlign = "left";
   drawProgressBar();
   context.fillStyle = "#f4f1de";
-  context.fillText(`Intensity ${getCurrentIntensity()}`, 560, 212);
+  drawText(`Intensity ${getCurrentIntensity()}`, 560, 212);
 
   drawPressureGauge();
   drawEnergyGauge();

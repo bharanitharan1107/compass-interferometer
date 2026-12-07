@@ -30,6 +30,8 @@
 - A numbered five-step guide beneath the game explains the falling ripples, splitter controls, cancellation, pressure redline, and restart in plain language.
 - A static scanline overlay sits above the game canvas and does not intercept pointer input. The loader animation is disabled under reduced-motion preferences. Active storms tint the channel purple; leaks briefly show a red screen border.
 - The current canvas is 800x600 internally and fluidly scaled by CSS. Its game pointer handling accounts for the canvas's displayed size.
+- Visible page and Canvas labels are uppercase. Buttons keep at least 44px height and show a theme-aware keyboard focus outline; reduced-motion preferences suppress animation and transitions.
+- At narrow widths, the welcome panel compacts its compass, copy, and loader so both sound choices remain visible without horizontal or vertical clipping.
 
 ## Restyling boundaries and recorded choices
 

@@ -50,7 +50,7 @@
     --leak-flash: #a32332;
     --panel-color: #f2f8ff;
     --panel-border: #075a78;
-    --focus-outline: 3px solid #795000;
+    --focus-outline: 3px solid #ffd166;
   }
 }
 
@@ -64,6 +64,17 @@ body {
   color: var(--text-color);
   font-family: var(--font-ui);
   letter-spacing: var(--letter-spacing);
+  text-transform: uppercase;
+}
+
+button {
+  min-height: 44px;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 3px;
 }
 
 main {
@@ -140,9 +151,8 @@ main {
   color: var(--screen-text-color);
   font: inherit;
   font-size: 0.5rem;
-  letter-spacing: 0;
+  letter-spacing: 1px;
   text-transform: uppercase;
-  cursor: pointer;
 }
 
 #gameCanvas {
@@ -323,6 +333,15 @@ main {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
   .loader-segment {
     animation: none;
     background: var(--screen-accent-color);
@@ -378,5 +397,50 @@ main {
 
   .title-plate h1 {
     letter-spacing: 1px;
+  }
+
+  .welcome-screen {
+    align-content: start;
+    gap: 3px;
+    padding: 8px;
+  }
+
+  .welcome-screen h2 {
+    font-size: 0.65rem;
+    line-height: 1.2;
+  }
+
+  .welcome-screen p {
+    line-height: 1.2;
+  }
+
+  .welcome-copy {
+    font-size: 0.5rem;
+    line-height: 1.4;
+  }
+
+  #welcomeCompass {
+    width: 32px;
+    height: 32px;
+  }
+
+  .segment-loader {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .loader-segment {
+    height: 8px;
+  }
+
+  .welcome-actions {
+    gap: 8px;
+  }
+
+  .sound-choice {
+    min-width: 0;
+    flex: 1;
+    padding: 4px 8px;
+    font-size: 0.55rem;
   }
 }
