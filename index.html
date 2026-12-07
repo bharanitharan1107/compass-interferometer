@@ -22,9 +22,12 @@
       <header class="title-plate">
         <h1>AZIMUTH NEEDLE</h1>
       </header>
-      <canvas id="gameCanvas" class="game-canvas" width="800" height="600" aria-label="Azimuth Needle game canvas">
-        Your browser does not support HTML Canvas.
-      </canvas>
+      <div class="screen-shell">
+        <canvas id="gameCanvas" class="game-canvas" width="800" height="600" aria-label="Azimuth Needle game canvas">
+          Your browser does not support HTML Canvas.
+        </canvas>
+        <div class="scanline-overlay" aria-hidden="true"></div>
+      </div>
     </main>
     <script src="game.js" defer></script>
   </body>
