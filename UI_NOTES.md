@@ -2,8 +2,8 @@
 
 ## Project files
 
-- `index.html` is the complete page shell. It contains the handheld bezel/title plate, corner badge canvases, the 800x600 `gameCanvas`, a welcome screen with sound-choice buttons, the font and stylesheet links, and the deferred `game.js` script.
-- `style.css` supplies design tokens, light/dark variants, the bezel, title plate, CRT screen and scanlines, welcome layout, loader styling, and responsive canvas sizing.
+- `index.html` is the complete page shell. It contains the handheld bezel/title plate, corner badge canvases, the 800x600 `gameCanvas`, a welcome screen with sound-choice buttons, the live status bar, the five-step how-to-play guide, the font and stylesheet links, and the deferred `game.js` script.
+- `style.css` supplies design tokens, light/dark variants, the bezel, title plate, CRT screen and scanlines, welcome layout, loader styling, responsive canvas sizing, and the numbered how-to-play panel.
 - `game.js` contains the game state, level configuration, simulation, pointer and keyboard input, all Canvas drawing, and the animation loop.
 - `README.md` documents the current game rules, controls, levels, and tuning.
 - `NOTES.md` records the prior G1155 implementation map and tuning decisions.
@@ -27,6 +27,7 @@
 - Pressure is shown on a color-zoned semicircle gauge with a pixel-stepped needle and redline label. Timer progress and Energy use segmented blocks.
 - Storm and ripple events appear as short centered banners. A separate live status bar announces the welcome selection, current level objective, storms, and outcomes.
 - A centered title plate and two original pixel compass badges frame the screen. The welcome panel contains its own compass icon, short instructions, segmented loader, and sound-selection buttons.
+- A numbered five-step guide beneath the game explains the falling ripples, splitter controls, cancellation, pressure redline, and restart in plain language.
 - A static scanline overlay sits above the game canvas and does not intercept pointer input. The loader animation is disabled under reduced-motion preferences. Active storms tint the channel purple; leaks briefly show a red screen border.
 - The current canvas is 800x600 internally and fluidly scaled by CSS. Its game pointer handling accounts for the canvas's displayed size.
 
