@@ -18,7 +18,7 @@
 - **HUD:** The game draws level and elapsed-time text, remaining time, an intensity number, a horizontal pressure gauge with numeric labels and a redline marker, and an energy bar. The control instructions are painted into the bottom of the canvas.
 - **Menus and cards:** The welcome HTML screen is shown first. `startFromWelcome()` stores the selected sound preference and starts play; the level briefing remains rendered by `drawPhaseOverlay()` for subsequent visits. That helper also draws cleared, failed, and final-clear cards. `drawInstructions()` supplies the Level 1 hint.
 - **Input:** `handlePointerMove()` maps pointer coordinates through the canvas bounds and moves the splitter target. `handleKeyDown()` and `handleKeyUp()` process movement, retry, and progression. `handleCanvasClick()` starts, retries, or advances depending on the current phase.
-- **Sound:** The welcome screen stores the selected sound preference in `soundEnabled`. WebAudio effects and the persistent sound-toggle button are not yet implemented.
+- **Sound:** The welcome screen and persistent status-bar toggle update `soundEnabled`. WebAudio effects are not yet implemented.
 
 ## Current UI behavior
 

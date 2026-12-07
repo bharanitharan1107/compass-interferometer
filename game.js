@@ -6,10 +6,19 @@ const welcomeCompass = document.getElementById("welcomeCompass");
 const welcomeScreen = document.getElementById("welcomeScreen");
 const soundOnButton = document.getElementById("soundOnButton");
 const soundOffButton = document.getElementById("soundOffButton");
+const soundToggleButton = document.getElementById("soundToggleButton");
 const statusLine = document.getElementById("statusLine");
 
 let soundEnabled = true;
 let lastStatusText = "";
+
+function updateSoundToggle() {
+  soundToggleButton.setAttribute("aria-pressed", String(soundEnabled));
+  soundToggleButton.setAttribute("aria-label", soundEnabled ? "Turn sound off" : "Turn sound on");
+  soundToggleButton.textContent = soundEnabled ? "SND +" : "SND -";
+}
+
+updateSoundToggle();
 
 function createCompassPixelGrid() {
   const grid = Array.from({ length: 16 }, () => Array(16).fill(""));
@@ -92,12 +101,17 @@ function startFromWelcome(enableSound) {
   soundEnabled = enableSound;
   soundOnButton.classList.toggle("is-selected", enableSound);
   soundOffButton.classList.toggle("is-selected", !enableSound);
+  updateSoundToggle();
   welcomeScreen.hidden = true;
   restartLevel();
 }
 
 soundOnButton.addEventListener("click", () => startFromWelcome(true));
 soundOffButton.addEventListener("click", () => startFromWelcome(false));
+soundToggleButton.addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  updateSoundToggle();
+});
 
 const GAMEPLAY_CONFIG = {
   canvas: {
