@@ -919,9 +919,10 @@ function drawControlsStrip() {
   context.fillStyle = "#091622";
   context.fillRect(0, 558, canvas.width, 42);
   context.fillStyle = "#d7e4dc";
-  context.font = '12px "Silkscreen", "Courier New", monospace';
-  drawText("Mouse over channel: move splitter    Left/Right or A/D: move", 18, 576);
-  drawText("R: Restart current level    Enter: Begin / Continue    Space or click: Retry after failure", 18, 594);
+  context.font = '11px "Silkscreen", "Courier New", monospace';
+  drawText("Mouse: move splitter    Left/Right or A/D: move", 18, 570);
+  drawText("R: restart current level    Enter: begin / continue", 18, 584);
+  drawText("Space or click: retry after failure", 18, 598);
 }
 
 function restartLevel() {
