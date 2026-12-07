@@ -8,6 +8,7 @@ const soundOnButton = document.getElementById("soundOnButton");
 const soundOffButton = document.getElementById("soundOffButton");
 const soundToggleButton = document.getElementById("soundToggleButton");
 const statusLine = document.getElementById("statusLine");
+const screenFlash = document.getElementById("screenFlash");
 
 let soundEnabled = true;
 let lastStatusText = "";
@@ -276,6 +277,18 @@ const HUD_CONFIG = {
     valueLabelOffset: 28,
     redlineLabelOffset: 50,
   },
+  effects: {
+    stormTintAlpha: 0.18,
+    rippleRotation: Math.PI / 4,
+    rippleLayers: 3,
+    rippleLayerScale: 0.62,
+    rippleLineWidth: 2,
+    burstMinimumSize: 8,
+    burstMaximumSize: 52,
+    burstLayerGap: 12,
+    burstLayers: 3,
+    burstLineWidth: 2,
+  },
 };
 
 canvas.width = GAMEPLAY_CONFIG.canvas.width;
@@ -299,6 +312,8 @@ const gameState = {
   eventMessage: "",
   eventType: "",
   eventRemainingSeconds: 0,
+  eventX: 0,
+  eventY: 0,
   remainingSeconds: GAMEPLAY_CONFIG.levels[0].durationSeconds,
   phase: "intro",
   endReason: "",
@@ -328,6 +343,13 @@ function drawChannels() {
 
   context.fillStyle = "#0b1c29";
   context.fillRect(channel.left, channel.top, width, height);
+  if (gameState.stormPhase === "active") {
+    context.save();
+    context.globalAlpha = HUD_CONFIG.effects.stormTintAlpha;
+    context.fillStyle = getThemeColor("--storm-color");
+    context.fillRect(channel.left, channel.top, width, height);
+    context.restore();
+  }
   context.strokeStyle = "#2f7b80";
   context.lineWidth = 3;
   context.strokeRect(channel.left, channel.top, width, height);
@@ -348,12 +370,16 @@ function drawChannels() {
 function drawMover() {
   const mover = GAMEPLAY_CONFIG.mover;
   context.fillStyle = "#e7f2ef";
+  const left = Math.round(gameState.moverX - mover.width / 2);
+  const top = Math.round(GAMEPLAY_CONFIG.channel.splitterY - mover.height / 2);
   context.fillRect(
-    gameState.moverX - mover.width / 2,
-    GAMEPLAY_CONFIG.channel.splitterY - mover.height / 2,
+    left,
+    top,
     mover.width,
     mover.height
   );
+  context.fillStyle = getThemeColor("--screen-accent-color");
+  context.fillRect(Math.round(gameState.moverX - 2), top, 4, Math.min(4, mover.height));
 }
 
 function clampMoverX(x) {
@@ -434,12 +460,16 @@ function updateRipples(deltaSeconds) {
       if (ripple.cancelled) {
         gameState.eventMessage = "RIPPLE CANCELLED";
         gameState.eventType = "cancelled";
+        gameState.eventX = Math.round(ripple.x);
+        gameState.eventY = Math.round(ripple.y);
         gameState.eventRemainingSeconds = GAMEPLAY_CONFIG.eventFeedback.durationSeconds;
         return false;
       }
       gameState.pressure += GAMEPLAY_CONFIG.pressure.leakPerRipple;
       gameState.eventMessage = `LEAKED RIPPLE: +${GAMEPLAY_CONFIG.pressure.leakPerRipple}% PRESSURE`;
       gameState.eventType = "leak";
+      gameState.eventX = Math.round(ripple.x);
+      gameState.eventY = Math.round(ripple.y);
       gameState.eventRemainingSeconds = GAMEPLAY_CONFIG.eventFeedback.durationSeconds;
     }
 
@@ -450,18 +480,53 @@ function updateRipples(deltaSeconds) {
 function drawRipples() {
   gameState.ripples.forEach(ripple => {
     const isLarge = ripple.radius === getCurrentLevel().largeRippleRadius;
-    context.strokeStyle = isLarge ? "#c2a36d" : "#6eabb0";
-    context.lineWidth = 2;
-    context.beginPath();
-    context.arc(ripple.x, ripple.y, ripple.radius, 0, GAMEPLAY_CONFIG.ripple.phaseRange);
-    context.stroke();
-    if (isLarge) {
-      context.fillStyle = "#c2a36d";
-      context.beginPath();
-      context.arc(ripple.x, ripple.y, GAMEPLAY_CONFIG.ripple.largeCoreRadius, 0, GAMEPLAY_CONFIG.ripple.phaseRange);
-      context.fill();
+    const colorToken = isLarge ? "--ripple-large" : "--ripple-small";
+    const centerX = Math.round(ripple.x);
+    const centerY = Math.round(ripple.y);
+    const rotation = HUD_CONFIG.effects.rippleRotation;
+    const maximumSize = Math.round(ripple.radius * 2);
+    context.save();
+    context.translate(centerX, centerY);
+    context.rotate(rotation);
+    context.strokeStyle = getThemeColor(colorToken);
+    context.lineWidth = HUD_CONFIG.effects.rippleLineWidth;
+
+    for (let layer = 0; layer < HUD_CONFIG.effects.rippleLayers; layer += 1) {
+      const size = Math.round(maximumSize * HUD_CONFIG.effects.rippleLayerScale ** layer);
+      context.strokeRect(-Math.floor(size / 2), -Math.floor(size / 2), size, size);
     }
+
+    context.restore();
   });
+}
+
+function drawEventBurst() {
+  if (gameState.eventRemainingSeconds <= 0) {
+    return;
+  }
+
+  const effect = HUD_CONFIG.effects;
+  const totalDuration = GAMEPLAY_CONFIG.eventFeedback.durationSeconds;
+  const progress = 1 - gameState.eventRemainingSeconds / totalDuration;
+  const size = effect.burstMinimumSize
+    + Math.round((effect.burstMaximumSize - effect.burstMinimumSize) * progress);
+  const colorToken = gameState.eventType === "leak" ? "--leak-flash" : "--cancel-flash";
+  context.save();
+  context.strokeStyle = getThemeColor(colorToken);
+  context.lineWidth = effect.burstLineWidth;
+
+  for (let layer = 0; layer < effect.burstLayers; layer += 1) {
+    const layerSize = Math.max(effect.burstMinimumSize / 2, size - effect.burstLayerGap * layer);
+    const pixelSize = Math.round(layerSize / 2) * 2;
+    context.strokeRect(
+      Math.round(gameState.eventX - pixelSize / 2),
+      Math.round(gameState.eventY - pixelSize / 2),
+      pixelSize,
+      pixelSize
+    );
+  }
+
+  context.restore();
 }
 
 function drawPressureGauge() {
@@ -747,6 +812,8 @@ function restartLevel() {
   gameState.eventMessage = "";
   gameState.eventType = "";
   gameState.eventRemainingSeconds = 0;
+  gameState.eventX = 0;
+  gameState.eventY = 0;
   gameState.remainingSeconds = getCurrentLevel().durationSeconds;
   gameState.phase = "playing";
   gameState.endReason = "";
@@ -973,9 +1040,13 @@ function draw() {
   drawInstructions();
   drawChannels();
   drawRipples();
+  drawEventBurst();
   drawMover();
   drawStormBanner();
   drawEventBanner();
+  screenFlash.hidden = gameState.phase !== "playing"
+    || gameState.eventType !== "leak"
+    || gameState.eventRemainingSeconds <= 0;
   drawPhaseOverlay();
   drawControlsStrip();
 }
