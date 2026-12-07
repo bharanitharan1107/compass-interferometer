@@ -2,14 +2,63 @@
   box-sizing: border-box;
 }
 
+:root {
+  color-scheme: dark;
+  --page-background: linear-gradient(180deg, #0f2f7a 0%, #1c4fbd 100%);
+  --bezel-color: #3a9bc4;
+  --bezel-highlight: #5bb8de;
+  --bezel-shadow: #2677a8;
+  --ink-color: #0d2d4d;
+  --screen-background: radial-gradient(circle at center, #26323b 0%, #12181d 100%);
+  --text-color: #cfe9ff;
+  --accent-color: #8fe3ff;
+  --warning-color: #ffd166;
+  --danger-color: #ff6b6b;
+  --storm-color: #a78bfa;
+  --ripple-small: #6fe0ff;
+  --ripple-large: #ffb347;
+  --cancel-flash: #7dffb5;
+  --leak-flash: #ff4d4d;
+  --panel-color: #101f3a;
+  --panel-border: #8fe3ff;
+  --font-ui: "Silkscreen", "Courier New", monospace;
+  --letter-spacing: 2px;
+  --focus-outline: 3px solid #ffd166;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --page-background: linear-gradient(180deg, #dceeff 0%, #f5faff 100%);
+    --bezel-color: #24769b;
+    --bezel-highlight: #155878;
+    --bezel-shadow: #174b6a;
+    --ink-color: #0d2d4d;
+    --screen-background: radial-gradient(circle at center, #26323b 0%, #12181d 100%);
+    --text-color: #173853;
+    --accent-color: #075a78;
+    --warning-color: #795000;
+    --danger-color: #a32332;
+    --storm-color: #57389a;
+    --ripple-small: #00677e;
+    --ripple-large: #805000;
+    --cancel-flash: #075d36;
+    --leak-flash: #a32332;
+    --panel-color: #f2f8ff;
+    --panel-border: #075a78;
+    --focus-outline: 3px solid #795000;
+  }
+}
+
 body {
   display: grid;
   min-height: 100vh;
   margin: 0;
   place-items: center;
-  background: #07131d;
-  color: #f4f1de;
-  font-family: system-ui, sans-serif;
+  background: var(--page-background);
+  color: var(--text-color);
+  font-family: var(--font-ui);
+  letter-spacing: var(--letter-spacing);
 }
 
 main {
@@ -21,6 +70,6 @@ canvas {
   display: block;
   width: 100%;
   height: auto;
-  border: 1px solid #527b82;
-  background: #102235;
+  border: 1px solid var(--bezel-highlight);
+  background: var(--screen-background);
 }
