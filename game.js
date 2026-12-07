@@ -264,10 +264,10 @@ const GAMEPLAY_CONFIG = {
   },
   hint: {
     firstLevelSeconds: 12,
-    firstLevelLines: ["Slide the white bar", "under each ripple", "to cancel it."],
+    firstLevelLines: ["Slide the white", "bar under each", "ripple", "to cancel it."],
     left: 24,
     top: 235,
-    lineSpacing: 20,
+    lineSpacing: 18,
     fontSize: 15,
   },
   storm: {
