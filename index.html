@@ -11,10 +11,18 @@
   </head>
   <body>
     <main class="handheld">
+      <div class="corner-badges">
+        <span class="corner-badge corner-badge-round">
+          <canvas id="roundCompassBadge" width="16" height="16" role="img" aria-label="Original pixel compass badge"></canvas>
+        </span>
+        <span class="corner-badge corner-badge-square">
+          <canvas id="squareCompassBadge" width="16" height="16" role="img" aria-label="Original pixel compass badge"></canvas>
+        </span>
+      </div>
       <header class="title-plate">
         <h1>AZIMUTH NEEDLE</h1>
       </header>
-      <canvas id="gameCanvas" width="800" height="600" aria-label="Azimuth Needle game canvas">
+      <canvas id="gameCanvas" class="game-canvas" width="800" height="600" aria-label="Azimuth Needle game canvas">
         Your browser does not support HTML Canvas.
       </canvas>
     </main>

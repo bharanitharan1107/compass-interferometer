@@ -1,5 +1,76 @@
 const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
+const roundCompassBadge = document.getElementById("roundCompassBadge");
+const squareCompassBadge = document.getElementById("squareCompassBadge");
+
+function createCompassPixelGrid() {
+  const grid = Array.from({ length: 16 }, () => Array(16).fill(""));
+  const center = 7.5;
+
+  for (let y = 0; y < 16; y += 1) {
+    for (let x = 0; x < 16; x += 1) {
+      const distanceFromCenter = (x - center) ** 2 + (y - center) ** 2;
+      if (distanceFromCenter >= 36 && distanceFromCenter <= 56) {
+        grid[y][x] = "ring";
+      }
+    }
+  }
+
+  for (let offset = 2; offset <= 5; offset += 1) {
+    grid[offset][7] = "mark";
+    grid[15 - offset][8] = "mark";
+    grid[7][offset] = "mark";
+    grid[8][15 - offset] = "mark";
+  }
+
+  [[7, 7], [8, 6], [9, 5], [10, 4], [11, 3]].forEach(([x, y]) => {
+    grid[y][x] = "needle";
+  });
+  [[8, 8], [7, 9], [6, 10], [5, 11]].forEach(([x, y]) => {
+    grid[y][x] = "tail";
+  });
+  grid[7][8] = "center";
+
+  return grid;
+}
+
+function drawCompassBadge(badgeCanvas, colors, hasBackground) {
+  const badgeContext = badgeCanvas.getContext("2d");
+  const pixelGrid = createCompassPixelGrid();
+  badgeContext.imageSmoothingEnabled = false;
+  badgeContext.clearRect(0, 0, badgeCanvas.width, badgeCanvas.height);
+
+  if (hasBackground) {
+    badgeContext.fillStyle = colors.background;
+    badgeContext.fillRect(0, 0, badgeCanvas.width, badgeCanvas.height);
+  }
+
+  pixelGrid.forEach((row, y) => {
+    row.forEach((pixel, x) => {
+      if (pixel) {
+        badgeContext.fillStyle = colors[pixel];
+        badgeContext.fillRect(x, y, 1, 1);
+      }
+    });
+  });
+}
+
+drawCompassBadge(roundCompassBadge, {
+  background: "#152c48",
+  ring: "#ffb347",
+  mark: "#6fe0ff",
+  needle: "#f5f8ff",
+  tail: "#ffb347",
+  center: "#f5f8ff",
+}, true);
+drawCompassBadge(squareCompassBadge, {
+  background: "#f5f8ff",
+  ring: "#0d2d4d",
+  mark: "#2677a8",
+  needle: "#0d2d4d",
+  tail: "#2677a8",
+  center: "#0d2d4d",
+}, true);
 
 const GAMEPLAY_CONFIG = {
   canvas: {

@@ -94,12 +94,48 @@ main {
   letter-spacing: 3px;
 }
 
-canvas {
+#gameCanvas {
   display: block;
   width: 100%;
   height: auto;
   border: 1px solid var(--bezel-highlight);
   background: var(--screen-background);
+}
+
+.corner-badges {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  left: 12px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.corner-badge {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 3px solid var(--ink-color);
+  image-rendering: pixelated;
+}
+
+.corner-badge canvas {
+  display: block;
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+
+.corner-badge-round {
+  border-color: var(--ripple-large);
+  border-radius: 50%;
+  background: #152c48;
+}
+
+.corner-badge-square {
+  background: #f5f8ff;
 }
 
 @media (max-width: 480px) {
@@ -110,5 +146,9 @@ canvas {
       inset 4px 4px 0 var(--bezel-highlight),
       inset -4px -4px 0 var(--bezel-shadow),
       6px 6px 0 var(--ink-color);
+  }
+
+  .title-plate h1 {
+    letter-spacing: 1px;
   }
 }
