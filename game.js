@@ -6,8 +6,10 @@ const welcomeCompass = document.getElementById("welcomeCompass");
 const welcomeScreen = document.getElementById("welcomeScreen");
 const soundOnButton = document.getElementById("soundOnButton");
 const soundOffButton = document.getElementById("soundOffButton");
+const statusLine = document.getElementById("statusLine");
 
 let soundEnabled = true;
+let lastStatusText = "";
 
 function createCompassPixelGrid() {
   const grid = Array.from({ length: 16 }, () => Array(16).fill(""));
@@ -610,6 +612,35 @@ function drawEventBanner() {
   context.textAlign = "left";
 }
 
+function updateStatusLine() {
+  let message;
+
+  if (!welcomeScreen.hidden) {
+    message = "Select sound option";
+  } else if (gameState.phase === "lost") {
+    message = "Level failed · R to retry";
+  } else if (gameState.phase === "won") {
+    message = "Level cleared · Enter or click to continue";
+  } else if (gameState.phase === "final") {
+    message = "All levels cleared · Enter to play again";
+  } else if (gameState.phase === "intro") {
+    message = `Level ${gameState.levelIndex + 1} · Press Enter to begin`;
+  } else if (gameState.stormPhase === "warning") {
+    message = "Storm incoming";
+  } else if (gameState.stormPhase === "active") {
+    message = "Declination storm active";
+  } else if (gameState.eventRemainingSeconds > 0) {
+    message = gameState.eventType === "leak" ? gameState.eventMessage : "Ripple cancelled";
+  } else {
+    message = `Level ${gameState.levelIndex + 1} · Keep pressure under ${GAMEPLAY_CONFIG.pressure.redline}%`;
+  }
+
+  if (message !== lastStatusText) {
+    statusLine.textContent = message;
+    lastStatusText = message;
+  }
+}
+
 function drawControlsStrip() {
   context.fillStyle = "#091622";
   context.fillRect(0, 558, canvas.width, 42);
@@ -841,6 +872,7 @@ function handleInputBlur() {
 }
 
 function draw() {
+  updateStatusLine();
   context.fillStyle = "#102235";
   context.fillRect(0, 0, canvas.width, canvas.height);
 
