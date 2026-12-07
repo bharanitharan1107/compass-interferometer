@@ -15,7 +15,7 @@
 - **HTML shell:** `index.html` has a main handheld frame, title plate, two pixel compass badges, a screen wrapper with the game canvas and scanline layer, and an accessible welcome screen with sound-choice buttons.
 - **CSS and visual theme:** `style.css` defines retro-handheld color tokens, light/dark variants, the pixel font fallback, bezel, title plate, scanlines, welcome controls, and responsive screen frame.
 - **Canvas rendering:** `draw()` in `game.js` composes the heading, level/time labels, pressure and energy gauges, hint, channel, ripples, splitter, storm/event banners, state overlay, and controls strip. Rendering helpers such as `drawChannels()`, `drawRipples()`, `drawPressureGauge()`, `drawEnergyGauge()`, and `drawPhaseOverlay()` are in the same file.
-- **HUD:** The game draws level and elapsed-time text, remaining time, an intensity number, a horizontal pressure gauge with numeric labels and a redline marker, and an energy bar. The control instructions are painted into the bottom of the canvas.
+- **HUD:** The game draws level and remaining-time labels, a ten-segment timer, intensity, a horizontal pressure gauge, and a ten-block energy meter. The control instructions remain painted into the bottom of the canvas.
 - **Menus and cards:** The welcome HTML screen is shown first. `startFromWelcome()` stores the selected sound preference and starts play; the level briefing remains rendered by `drawPhaseOverlay()` for subsequent visits. That helper also draws cleared, failed, and final-clear cards. `drawInstructions()` supplies the Level 1 hint.
 - **Input:** `handlePointerMove()` maps pointer coordinates through the canvas bounds and moves the splitter target. `handleKeyDown()` and `handleKeyUp()` process movement, retry, and progression. `handleCanvasClick()` starts, retries, or advances depending on the current phase.
 - **Sound:** The welcome screen and persistent status-bar toggle update `soundEnabled`. WebAudio effects are not yet implemented.
@@ -24,7 +24,7 @@
 
 - A welcome screen offers SOUND ON/OFF and starts the first level. The existing level-intro card remains in the game flow for later levels.
 - The play view uses a dark-blue background and a single outlined vertical channel. Ripples are smooth outlined circles; the splitter is a plain white rectangle.
-- Pressure is shown on a horizontal bar with a redline indicator and percentage labels. Energy is shown as a horizontal fill bar.
+- Pressure is shown on a horizontal bar with a redline indicator and percentage labels. Timer progress and Energy now use segmented blocks.
 - Storm and ripple events appear as short centered banners. A separate live status bar announces the welcome selection, current level objective, storms, and outcomes.
 - A centered title plate and two original pixel compass badges frame the screen. The welcome panel contains its own compass icon, short instructions, segmented loader, and sound-selection buttons.
 - A static scanline overlay sits above the game canvas and does not intercept pointer input. The loader animation is disabled under reduced-motion preferences.

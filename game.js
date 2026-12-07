@@ -151,12 +151,6 @@ const GAMEPLAY_CONFIG = {
     refillPerSecond: 20,
     emptySpeedMultiplier: 0.3,
     lowWarningThreshold: 15,
-    bar: {
-      left: 560,
-      top: 250,
-      width: 200,
-      height: 16,
-    },
   },
   mover: {
     width: 44,
@@ -252,6 +246,34 @@ const GAMEPLAY_CONFIG = {
       pressureVentPerSecond: 1.8,
     },
   ],
+};
+
+const HUD_CONFIG = {
+  progress: {
+    left: 24,
+    top: 46,
+    width: 752,
+    height: 12,
+    segmentCount: 10,
+    segmentGap: 6,
+  },
+  energy: {
+    left: 24,
+    top: 520,
+    width: 220,
+    height: 16,
+    segmentCount: 10,
+    segmentGap: 4,
+    labelOffset: 8,
+  },
+  levelLabel: {
+    left: 24,
+    top: 30,
+  },
+  timeLabel: {
+    right: 776,
+    top: 30,
+  },
 };
 
 canvas.width = GAMEPLAY_CONFIG.canvas.width;
@@ -497,8 +519,9 @@ function drawPressureGauge() {
 
 function drawEnergyGauge() {
   const energy = GAMEPLAY_CONFIG.energy;
-  const bar = energy.bar;
-  const filledWidth = bar.width * gameState.energy / energy.maximum;
+  const bar = HUD_CONFIG.energy;
+  const segmentWidth = (bar.width - bar.segmentGap * (bar.segmentCount - 1)) / bar.segmentCount;
+  const filledSegments = Math.ceil(gameState.energy / energy.maximum * bar.segmentCount);
   const barColor = gameState.energy <= 0
     ? "#ff675e"
     : gameState.energy <= energy.lowWarningThreshold
@@ -507,18 +530,36 @@ function drawEnergyGauge() {
 
   context.fillStyle = "#f4f1de";
   context.font = "16px sans-serif";
-  context.fillText(`Energy ${Math.round(gameState.energy)}%`, bar.left, bar.top - 10);
-  context.fillStyle = "#233947";
-  context.fillRect(bar.left, bar.top, bar.width, bar.height);
-  context.fillStyle = barColor;
-  context.fillRect(bar.left, bar.top, filledWidth, bar.height);
-  context.strokeStyle = "#d7e4dc";
-  context.lineWidth = 2;
-  context.strokeRect(bar.left, bar.top, bar.width, bar.height);
-  if (gameState.energy <= 0) {
-    context.fillStyle = "#ff8178";
-    context.font = "12px sans-serif";
-    context.fillText("MOVEMENT SLOWED", bar.left, bar.top + bar.height + 16);
+  const slowLabel = gameState.energy <= 0 ? " · Movement slowed" : "";
+  context.fillText(
+    `Energy ${Math.round(gameState.energy)}%${slowLabel}`,
+    bar.left,
+    bar.top - bar.labelOffset
+  );
+  for (let segment = 0; segment < bar.segmentCount; segment += 1) {
+    const x = Math.round(bar.left + segment * (segmentWidth + bar.segmentGap));
+    context.fillStyle = segment < filledSegments ? barColor : "#233947";
+    context.fillRect(x, bar.top, Math.round(segmentWidth), bar.height);
+    context.strokeStyle = "#0d2d4d";
+    context.lineWidth = 2;
+    context.strokeRect(x, bar.top, Math.round(segmentWidth), bar.height);
+  }
+}
+
+function drawProgressBar() {
+  const bar = HUD_CONFIG.progress;
+  const level = getCurrentLevel();
+  const progress = Math.min(1, gameState.elapsedSeconds / level.durationSeconds);
+  const filledSegments = Math.floor(progress * bar.segmentCount);
+  const segmentWidth = (bar.width - bar.segmentGap * (bar.segmentCount - 1)) / bar.segmentCount;
+
+  for (let segment = 0; segment < bar.segmentCount; segment += 1) {
+    const x = Math.round(bar.left + segment * (segmentWidth + bar.segmentGap));
+    context.fillStyle = segment < filledSegments ? "#8fe3ff" : "#233947";
+    context.fillRect(x, bar.top, Math.round(segmentWidth), bar.height);
+    context.strokeStyle = "#0d2d4d";
+    context.lineWidth = 2;
+    context.strokeRect(x, bar.top, Math.round(segmentWidth), bar.height);
   }
 }
 
@@ -891,8 +932,13 @@ function draw() {
   context.fillRect(0, 0, canvas.width, canvas.height);
 
   context.font = "18px sans-serif";
-  context.fillText(`Elapsed: ${gameState.elapsedSeconds.toFixed(1)} seconds`, 560, 80);
-  context.fillText(`Level ${gameState.levelIndex + 1}: ${getCurrentLevel().name}`, 24, 195);
+  context.fillText(`Level ${gameState.levelIndex + 1}: ${getCurrentLevel().name}`,
+    HUD_CONFIG.levelLabel.left, HUD_CONFIG.levelLabel.top);
+  context.textAlign = "right";
+  context.fillText(`Time ${Math.ceil(gameState.remainingSeconds)}s`,
+    HUD_CONFIG.timeLabel.right, HUD_CONFIG.timeLabel.top);
+  context.textAlign = "left";
+  drawProgressBar();
   context.fillText(`Intensity ${getCurrentIntensity()}`, 560, 212);
 
   drawPressureGauge();
@@ -903,9 +949,6 @@ function draw() {
   drawMover();
   drawStormBanner();
   drawEventBanner();
-  context.fillStyle = "#f4f1de";
-  context.font = "16px sans-serif";
-  context.fillText(`Time ${Math.ceil(gameState.remainingSeconds)}s`, 560, 102);
   drawPhaseOverlay();
   drawControlsStrip();
 }
