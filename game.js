@@ -289,6 +289,13 @@ const HUD_CONFIG = {
     burstLayers: 3,
     burstLineWidth: 2,
   },
+  card: {
+    left: 100,
+    top: 140,
+    width: 600,
+    height: 320,
+    borderWidth: 3,
+  },
 };
 
 canvas.width = GAMEPLAY_CONFIG.canvas.width;
@@ -662,22 +669,29 @@ function drawPhaseOverlay() {
     return;
   }
 
-  context.fillStyle = "rgba(4, 12, 20, 0.94)";
+  const card = HUD_CONFIG.card;
+  context.fillStyle = getThemeColor("--card-backdrop");
   context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = getThemeColor("--card-background");
+  context.fillRect(card.left, card.top, card.width, card.height);
+  context.strokeStyle = getThemeColor("--screen-accent-color");
+  context.lineWidth = card.borderWidth;
+  context.strokeRect(card.left, card.top, card.width, card.height);
   context.textAlign = "center";
-  context.fillStyle = "#f4f1de";
+  context.fillStyle = getThemeColor("--screen-accent-color");
 
   if (isIntro) {
     const level = getCurrentLevel();
-    context.font = "16px sans-serif";
-    context.fillText(`LEVEL ${gameState.levelIndex + 1} BRIEFING`, canvas.width / 2, 190);
-    context.font = "bold 34px sans-serif";
-    context.fillText(level.name, canvas.width / 2, 245);
-    context.font = "20px sans-serif";
-    context.fillText(level.objective[0], canvas.width / 2, 300);
-    context.fillText(level.objective[1], canvas.width / 2, 334);
-    context.font = "16px sans-serif";
-    context.fillText("Enter or click to begin", canvas.width / 2, 405);
+    context.font = '16px "Silkscreen", "Courier New", monospace';
+    context.fillText(`LEVEL ${gameState.levelIndex + 1} BRIEFING`, canvas.width / 2, 190, card.width - 40);
+    context.font = 'bold 34px "Silkscreen", "Courier New", monospace';
+    context.fillText(level.name.toUpperCase(), canvas.width / 2, 245, card.width - 40);
+    context.fillStyle = getThemeColor("--screen-text-color");
+    context.font = '20px "Silkscreen", "Courier New", monospace';
+    context.fillText(level.objective[0].toUpperCase(), canvas.width / 2, 300, card.width - 40);
+    context.fillText(level.objective[1].toUpperCase(), canvas.width / 2, 334, card.width - 40);
+    context.font = '16px "Silkscreen", "Courier New", monospace';
+    context.fillText("ENTER OR CLICK TO BEGIN", canvas.width / 2, 405, card.width - 40);
   } else {
     const title = gameState.phase === "lost"
       ? "Level failed"
@@ -690,12 +704,13 @@ function drawPhaseOverlay() {
         ? "Press Enter to play again from Level 1"
         : "Press Enter to continue";
     context.fillStyle = gameState.phase === "lost" ? "#ff8178" : "#62d68b";
-    context.font = "bold 38px sans-serif";
-    context.fillText(title, canvas.width / 2, 245);
-    context.fillStyle = "#f4f1de";
-    context.font = "20px sans-serif";
-    context.fillText(gameState.endReason, canvas.width / 2, 295);
-    context.fillText(prompt, canvas.width / 2, 355);
+    context.fillStyle = getThemeColor("--screen-accent-color");
+    context.font = 'bold 38px "Silkscreen", "Courier New", monospace';
+    context.fillText(title.toUpperCase(), canvas.width / 2, 245, card.width - 40);
+    context.fillStyle = getThemeColor("--screen-text-color");
+    context.font = '20px "Silkscreen", "Courier New", monospace';
+    context.fillText(gameState.endReason.toUpperCase(), canvas.width / 2, 295, card.width - 40);
+    context.fillText(prompt.toUpperCase(), canvas.width / 2, 355, card.width - 40);
   }
 
   context.textAlign = "left";

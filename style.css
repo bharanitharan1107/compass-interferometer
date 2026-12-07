@@ -23,6 +23,8 @@
   --leak-flash: #ff4d4d;
   --panel-color: #101f3a;
   --panel-border: #8fe3ff;
+  --card-background: #101f3a;
+  --card-backdrop: rgba(4, 12, 20, 0.78);
   --font-ui: "Silkscreen", "Courier New", monospace;
   --letter-spacing: 2px;
   --focus-outline: 3px solid #ffd166;
