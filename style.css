@@ -21,6 +21,27 @@
   --ripple-large: #ffb347;
   --cancel-flash: #7dffb5;
   --leak-flash: #ff4d4d;
+  --badge-dark-background: #152c48;
+  --badge-light-background: #f5f8ff;
+  --bezel-inset-glow: rgb(143 227 255 / 12%);
+  --bezel-inset-shadow: rgb(91 184 222 / 25%);
+  --scanline-color: rgb(0 0 0 / 12%);
+  --channel-background: #0b1c29;
+  --channel-border: #2f7b80;
+  --channel-centerline: #184b56;
+  --channel-label: #8ab8b8;
+  --mover-color: #e7f2ef;
+  --energy-critical: #ff675e;
+  --energy-warning: #d3a255;
+  --energy-fill: #3eaaa0;
+  --bar-empty: #233947;
+  --bar-outline: #0d2d4d;
+  --storm-idle-background: #173843;
+  --storm-warning-background: #8f6030;
+  --storm-active-background: #7f3b39;
+  --event-cancel-background: #286c60;
+  --game-canvas-background: #102235;
+  --loader-inactive: #27394b;
   --panel-color: #101f3a;
   --panel-border: #8fe3ff;
   --card-background: #101f3a;
@@ -114,7 +135,7 @@ main {
   overflow: hidden;
   border: 4px solid var(--ink-color);
   background: var(--screen-background);
-  box-shadow: inset 0 0 0 2px rgb(143 227 255 / 12%);
+  box-shadow: inset 0 0 0 2px var(--bezel-inset-glow);
   line-height: 0;
 }
 
@@ -128,7 +149,7 @@ main {
   padding: 8px 12px;
   border: 3px solid var(--ink-color);
   background: var(--ink-color);
-  box-shadow: inset 3px 3px 0 rgb(91 184 222 / 25%);
+  box-shadow: inset 3px 3px 0 var(--bezel-inset-shadow);
   color: var(--screen-text-color);
   text-transform: uppercase;
 }
@@ -147,7 +168,7 @@ main {
   min-width: 48px;
   height: 48px;
   border: 3px solid var(--screen-accent-color);
-  background: #152c48;
+  background: var(--badge-dark-background);
   color: var(--screen-text-color);
   font: inherit;
   font-size: 0.5rem;
@@ -169,8 +190,8 @@ main {
   inset: 0;
   background: repeating-linear-gradient(
     to bottom,
-    rgb(0 0 0 / 12%) 0,
-    rgb(0 0 0 / 12%) 1px,
+    var(--scanline-color) 0,
+    var(--scanline-color) 1px,
     transparent 1px,
     transparent 3px
   );
@@ -197,9 +218,9 @@ main {
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: 12px;
+  gap: 8px;
   overflow: auto;
-  padding: clamp(12px, 4vw, 32px);
+  padding: clamp(8px, 2vw, 18px);
   border: 3px solid var(--screen-accent-color);
   background: var(--screen-background);
   color: var(--screen-text-color);
@@ -214,19 +235,23 @@ main {
 .welcome-screen h2,
 .welcome-screen p {
   margin: 0;
-  line-height: 1.7;
+  line-height: 1.5;
+}
+
+.welcome-screen h2 {
+  font-size: clamp(0.65rem, 1.7vw, 1rem);
 }
 
 #welcomeCompass {
   display: block;
-  width: 64px;
-  height: 64px;
+  width: 48px;
+  height: 48px;
   image-rendering: pixelated;
 }
 
 .welcome-copy {
   font-size: clamp(0.55rem, 2vw, 0.8rem);
-  line-height: 1.8;
+  line-height: 1.5;
 }
 
 .segment-loader {
@@ -240,9 +265,9 @@ main {
 
 .loader-segment {
   min-width: 0;
-  height: 14px;
+  height: 10px;
   border: 1px solid var(--ink-color);
-  background: #27394b;
+  background: var(--loader-inactive);
   animation: loader-segment-pulse 1s steps(1, end) infinite;
 }
 
@@ -263,7 +288,7 @@ main {
   }
 
   16%, 100% {
-    background: #27394b;
+    background: var(--loader-inactive);
     box-shadow: none;
   }
 }
@@ -378,11 +403,11 @@ main {
 .corner-badge-round {
   border-color: var(--ripple-large);
   border-radius: 50%;
-  background: #152c48;
+  background: var(--badge-dark-background);
 }
 
 .corner-badge-square {
-  background: #f5f8ff;
+  background: var(--badge-light-background);
 }
 
 @media (max-width: 480px) {
@@ -401,8 +426,13 @@ main {
 
   .welcome-screen {
     align-content: start;
-    gap: 3px;
-    padding: 8px;
+    gap: 1px;
+    padding: 4px;
+  }
+
+  #welcomeCompass {
+    width: 40px;
+    height: 40px;
   }
 
   .welcome-screen h2 {
@@ -415,8 +445,25 @@ main {
   }
 
   .welcome-copy {
-    font-size: 0.5rem;
-    line-height: 1.4;
+    font-size: 0.42rem;
+    line-height: 1.2;
+  }
+
+  .segment-loader {
+    gap: 2px;
+    padding: 2px;
+  }
+
+  .loader-segment {
+    height: 8px;
+  }
+
+  .welcome-prompt {
+    font-size: 0.45rem;
+  }
+
+  .sound-choice {
+    padding: 4px 8px;
   }
 
   #welcomeCompass {

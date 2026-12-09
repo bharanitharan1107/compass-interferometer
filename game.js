@@ -16,50 +16,6 @@ let lastStatusText = "";
 let audioContext = null;
 let masterGain = null;
 
-const SOUND_CONFIG = {
-  masterVolume: 0.14,
-  mutedVolume: 0,
-  envelopeFloor: 0.0001,
-  attackSeconds: 0.015,
-  effects: {
-    cancel: {
-      waveform: "square",
-      startFrequency: 620,
-      endFrequency: 920,
-      durationSeconds: 0.12,
-      volume: 0.12,
-    },
-    leak: {
-      waveform: "sawtooth",
-      startFrequency: 220,
-      endFrequency: 70,
-      durationSeconds: 0.28,
-      volume: 0.1,
-    },
-    storm: {
-      waveform: "square",
-      startFrequency: 360,
-      endFrequency: 580,
-      durationSeconds: 0.2,
-      volume: 0.09,
-    },
-    win: {
-      waveform: "square",
-      startFrequency: 440,
-      endFrequency: 880,
-      durationSeconds: 0.32,
-      volume: 0.1,
-    },
-    fail: {
-      waveform: "sawtooth",
-      startFrequency: 180,
-      endFrequency: 65,
-      durationSeconds: 0.4,
-      volume: 0.1,
-    },
-  },
-};
-
 function updateSoundToggle() {
   soundToggleButton.setAttribute("aria-pressed", String(soundEnabled));
   soundToggleButton.setAttribute("aria-label", soundEnabled ? "Turn sound off" : "Turn sound on");
@@ -69,7 +25,7 @@ function updateSoundToggle() {
 function syncSoundOutput() {
   if (!soundEnabled) {
     if (masterGain) {
-      masterGain.gain.setValueAtTime(SOUND_CONFIG.mutedVolume, audioContext.currentTime);
+      masterGain.gain.setValueAtTime(LEVELS.audio.mutedVolume, audioContext.currentTime);
     }
     updateSoundToggle();
     return;
@@ -80,11 +36,11 @@ function syncSoundOutput() {
     masterGain = audioContext.createGain();
     masterGain.connect(audioContext.destination);
   }
-  masterGain.gain.setValueAtTime(SOUND_CONFIG.masterVolume, audioContext.currentTime);
+  masterGain.gain.setValueAtTime(LEVELS.audio.masterVolume, audioContext.currentTime);
   if (audioContext.state === "suspended") {
     audioContext.resume().catch(error => {
       soundEnabled = false;
-      masterGain.gain.setValueAtTime(SOUND_CONFIG.mutedVolume, audioContext.currentTime);
+      masterGain.gain.setValueAtTime(LEVELS.audio.mutedVolume, audioContext.currentTime);
       updateSoundToggle();
       console.error("Unable to resume Web Audio.", error);
     });
@@ -97,7 +53,7 @@ function playSound(effectName) {
     return;
   }
 
-  const effect = SOUND_CONFIG.effects[effectName];
+  const effect = LEVELS.audio.effects[effectName];
   const startTime = audioContext.currentTime;
   const oscillator = audioContext.createOscillator();
   const effectGain = audioContext.createGain();
@@ -107,13 +63,13 @@ function playSound(effectName) {
     effect.endFrequency,
     startTime + effect.durationSeconds
   );
-  effectGain.gain.setValueAtTime(SOUND_CONFIG.envelopeFloor, startTime);
+  effectGain.gain.setValueAtTime(LEVELS.audio.envelopeFloor, startTime);
   effectGain.gain.exponentialRampToValueAtTime(
     effect.volume,
-    startTime + SOUND_CONFIG.attackSeconds
+    startTime + LEVELS.audio.attackSeconds
   );
   effectGain.gain.exponentialRampToValueAtTime(
-    SOUND_CONFIG.envelopeFloor,
+    LEVELS.audio.envelopeFloor,
     startTime + effect.durationSeconds
   );
   oscillator.connect(effectGain);
@@ -125,32 +81,34 @@ function playSound(effectName) {
 updateSoundToggle();
 
 function createCompassPixelGrid() {
-  const grid = Array.from({ length: 16 }, () => Array(16).fill(""));
-  const center = 7.5;
+  const compass = LEVELS.art.compass;
+  const grid = Array.from({ length: compass.gridSize }, () => Array(compass.gridSize).fill(""));
 
-  for (let y = 0; y < 16; y += 1) {
-    for (let x = 0; x < 16; x += 1) {
+  for (let y = 0; y < compass.gridSize; y += 1) {
+    for (let x = 0; x < compass.gridSize; x += 1) {
+      const center = compass.gridCenter;
       const distanceFromCenter = (x - center) ** 2 + (y - center) ** 2;
-      if (distanceFromCenter >= 36 && distanceFromCenter <= 56) {
+      if (distanceFromCenter >= compass.ringMinimumSquared
+        && distanceFromCenter <= compass.ringMaximumSquared) {
         grid[y][x] = "ring";
       }
     }
   }
 
-  for (let offset = 2; offset <= 5; offset += 1) {
-    grid[offset][7] = "mark";
-    grid[15 - offset][8] = "mark";
-    grid[7][offset] = "mark";
-    grid[8][15 - offset] = "mark";
+  for (let offset = compass.markStartOffset; offset <= compass.markEndOffset; offset += 1) {
+    grid[offset][compass.centerLeftIndex] = "mark";
+    grid[compass.gridSize - 1 - offset][compass.centerRightIndex] = "mark";
+    grid[compass.centerLeftIndex][offset] = "mark";
+    grid[compass.centerRightIndex][compass.gridSize - 1 - offset] = "mark";
   }
 
-  [[7, 7], [8, 6], [9, 5], [10, 4], [11, 3]].forEach(([x, y]) => {
+  compass.needlePixels.forEach(([x, y]) => {
     grid[y][x] = "needle";
   });
-  [[8, 8], [7, 9], [6, 10], [5, 11]].forEach(([x, y]) => {
+  compass.tailPixels.forEach(([x, y]) => {
     grid[y][x] = "tail";
   });
-  grid[7][8] = "center";
+  grid[compass.centerPixel[1]][compass.centerPixel[0]] = "center";
 
   return grid;
 }
@@ -170,36 +128,16 @@ function drawCompassBadge(badgeCanvas, colors, hasBackground) {
     row.forEach((pixel, x) => {
       if (pixel) {
         badgeContext.fillStyle = colors[pixel];
-        badgeContext.fillRect(x, y, 1, 1);
+        badgeContext.fillRect(
+          x,
+          y,
+          LEVELS.art.compass.pixelSize,
+          LEVELS.art.compass.pixelSize
+        );
       }
     });
   });
 }
-
-drawCompassBadge(roundCompassBadge, {
-  background: "#152c48",
-  ring: "#ffb347",
-  mark: "#6fe0ff",
-  needle: "#f5f8ff",
-  tail: "#ffb347",
-  center: "#f5f8ff",
-}, true);
-drawCompassBadge(squareCompassBadge, {
-  background: "#f5f8ff",
-  ring: "#0d2d4d",
-  mark: "#2677a8",
-  needle: "#0d2d4d",
-  tail: "#2677a8",
-  center: "#0d2d4d",
-}, true);
-drawCompassBadge(welcomeCompass, {
-  background: "#152c48",
-  ring: "#ffb347",
-  mark: "#6fe0ff",
-  needle: "#f5f8ff",
-  tail: "#ffb347",
-  center: "#f5f8ff",
-}, true);
 
 function startFromWelcome(enableSound) {
   soundEnabled = enableSound;
@@ -217,17 +155,96 @@ soundToggleButton.addEventListener("click", () => {
   syncSoundOutput();
 });
 
-const GAMEPLAY_CONFIG = {
+const LEVELS = {
+  audio: {
+    masterVolume: 0.14,
+    mutedVolume: 0,
+    envelopeFloor: 0.0001,
+    attackSeconds: 0.015,
+    effects: {
+      cancel: {
+        waveform: "square",
+        startFrequency: 620,
+        endFrequency: 920,
+        durationSeconds: 0.12,
+        volume: 0.12,
+      },
+      leak: {
+        waveform: "sawtooth",
+        startFrequency: 220,
+        endFrequency: 70,
+        durationSeconds: 0.28,
+        volume: 0.1,
+      },
+      storm: {
+        waveform: "square",
+        startFrequency: 360,
+        endFrequency: 580,
+        durationSeconds: 0.2,
+        volume: 0.09,
+      },
+      win: {
+        waveform: "square",
+        startFrequency: 440,
+        endFrequency: 880,
+        durationSeconds: 0.32,
+        volume: 0.1,
+      },
+      fail: {
+        waveform: "sawtooth",
+        startFrequency: 180,
+        endFrequency: 65,
+        durationSeconds: 0.4,
+        volume: 0.1,
+      },
+    },
+  },
   canvas: {
-    width: 800,
-    height: 600,
+    width: 640,
+    height: 400,
+  },
+  clock: {
+    millisecondsPerSecond: 1000,
+  },
+  art: {
+    compass: {
+      gridSize: 16,
+      gridCenter: 7.5,
+      ringMinimumSquared: 36,
+      ringMaximumSquared: 56,
+      markStartOffset: 2,
+      markEndOffset: 5,
+      centerLeftIndex: 7,
+      centerRightIndex: 8,
+      needlePixels: [[7, 7], [8, 6], [9, 5], [10, 4], [11, 3]],
+      tailPixels: [[8, 8], [7, 9], [6, 10], [5, 11]],
+      centerPixel: [7, 8],
+      pixelSize: 1,
+    },
   },
   channel: {
-    left: 250,
-    right: 550,
-    top: 72,
-    bottom: 450,
-    splitterY: 390,
+    left: 190,
+    right: 430,
+    top: 56,
+    bottom: 284,
+    splitterY: 244,
+    gridSpacing: 32,
+    labelInset: 8,
+    compassCenterY: 130,
+    compassRadius: 28,
+    chartOpacity: 0.14,
+    coordinates: ["12°N", "78°E"],
+    gridLineWidth: 1,
+    coordinateFontSize: 8,
+    coordinateBaselineOffset: 12,
+    compassPixelSpacing: 4,
+    compassPixelSize: 2,
+    borderWidth: 3,
+    centerDash: [12, 10],
+    centerLineWidth: 1,
+    labelFontSize: 14,
+    labelLeftOffset: 12,
+    labelBaselineOffset: 24,
   },
   pressure: {
     start: 0,
@@ -249,11 +266,14 @@ const GAMEPLAY_CONFIG = {
     height: 10,
     hitPadding: 18,
     moveSpeed: 220,
+    notchOffset: 2,
+    notchWidth: 4,
+    notchHeight: 4,
   },
   ripple: {
     swayFrequency: 2.2,
     phaseRange: Math.PI * 2,
-    largeCoreRadius: 3,
+    diameterMultiplier: 2,
   },
   intensity: {
     initialSteps: 1,
@@ -264,28 +284,35 @@ const GAMEPLAY_CONFIG = {
   },
   hint: {
     firstLevelSeconds: 12,
-    firstLevelLines: ["Slide the white", "bar under each", "ripple", "to cancel it."],
-    left: 24,
-    top: 235,
-    lineSpacing: 18,
-    fontSize: 15,
+    firstLevelLines: ["Slide the bar", "under each ripple", "to cancel it."],
+    left: 20,
+    top: 136,
+    lineSpacing: 16,
+    fontSize: 12,
   },
   storm: {
     warningSeconds: 1.6,
     activeSeconds: 5,
     speedMultiplier: 1.25,
+    countdownPrecision: 1,
     banner: {
-      width: 320,
-      height: 32,
-      top: 470,
+      width: 260,
+      height: 24,
+      top: 292,
+      fontSize: 12,
+      textBaselineOffset: 17,
+      textInset: 8,
     },
   },
   eventFeedback: {
     durationSeconds: 1.2,
     banner: {
-      width: 320,
-      height: 28,
-      top: 510,
+      width: 300,
+      height: 22,
+      top: 322,
+      fontSize: 10,
+      textBaselineOffset: 15,
+      textInset: 8,
     },
   },
   levels: [
@@ -338,93 +365,146 @@ const GAMEPLAY_CONFIG = {
       pressureVentPerSecond: 1.8,
     },
   ],
+  hud: {
+    progress: {
+      left: 20,
+      top: 34,
+      width: 600,
+      height: 8,
+      segmentCount: 10,
+      segmentGap: 4,
+    },
+    energy: {
+      left: 20,
+      top: 360,
+      width: 180,
+      height: 8,
+      segmentCount: 10,
+      segmentGap: 3,
+      labelOffset: 10,
+    },
+    levelLabel: {
+      left: 20,
+      top: 21,
+    },
+    timeLabel: {
+      right: 620,
+      top: 21,
+    },
+    pressureGauge: {
+      centerX: 530,
+      centerY: 194,
+      radius: 48,
+      blockCount: 21,
+      blockSize: 6,
+      redlineBlockSize: 9,
+      needleLength: 38,
+      needleSteps: 10,
+      needlePixelSize: 3,
+      hubSize: 7,
+      valueLabelOffset: 20,
+      redlineLabelOffset: 36,
+      valueFontSize: 16,
+      redlineFontSize: 12,
+    },
+    energyLabelFontSize: 16,
+    levelLabelFontSize: 18,
+    intensity: {
+      x: 448,
+      y: 70,
+    },
+    briefing: {
+      headingFontSize: 16,
+      headingY: 96,
+      titleFontSize: 34,
+      titleY: 139,
+      bodyFontSize: 20,
+      firstBodyY: 181,
+      secondBodyY: 208,
+      promptFontSize: 16,
+      promptY: 250,
+    },
+    outcome: {
+      titleFontSize: 38,
+      titleY: 139,
+      bodyFontSize: 20,
+      bodyY: 191,
+      promptY: 235,
+    },
+    effects: {
+      stormTintAlpha: 0.18,
+      rippleRotation: Math.PI / 4,
+      rippleLayers: 3,
+      rippleLayerScale: 0.62,
+      rippleLineWidth: 2,
+      burstMinimumSize: 8,
+      burstMaximumSize: 52,
+      burstLayerGap: 12,
+      burstLayers: 3,
+      burstLineWidth: 2,
+      pixelStep: 2,
+      burstMinimumLayerFactor: 0.5,
+    },
+    card: {
+      left: 32,
+      top: 56,
+      width: 576,
+      height: 288,
+      borderWidth: 3,
+      contentPadding: 40,
+    },
+  },
 };
 
-const HUD_CONFIG = {
-  progress: {
-    left: 24,
-    top: 46,
-    width: 752,
-    height: 12,
-    segmentCount: 10,
-    segmentGap: 6,
-  },
-  energy: {
-    left: 24,
-    top: 520,
-    width: 220,
-    height: 16,
-    segmentCount: 10,
-    segmentGap: 4,
-    labelOffset: 8,
-  },
-  levelLabel: {
-    left: 24,
-    top: 30,
-  },
-  timeLabel: {
-    right: 776,
-    top: 30,
-  },
-  pressureGauge: {
-    centerX: 660,
-    centerY: 300,
-    radius: 68,
-    blockCount: 21,
-    blockSize: 8,
-    redlineBlockSize: 12,
-    needleLength: 54,
-    needleSteps: 14,
-    needlePixelSize: 4,
-    hubSize: 10,
-    valueLabelOffset: 28,
-    redlineLabelOffset: 50,
-  },
-  effects: {
-    stormTintAlpha: 0.18,
-    rippleRotation: Math.PI / 4,
-    rippleLayers: 3,
-    rippleLayerScale: 0.62,
-    rippleLineWidth: 2,
-    burstMinimumSize: 8,
-    burstMaximumSize: 52,
-    burstLayerGap: 12,
-    burstLayers: 3,
-    burstLineWidth: 2,
-  },
-  card: {
-    left: 100,
-    top: 140,
-    width: 600,
-    height: 320,
-    borderWidth: 3,
-  },
-};
+canvas.width = LEVELS.canvas.width;
+canvas.height = LEVELS.canvas.height;
 
-canvas.width = GAMEPLAY_CONFIG.canvas.width;
-canvas.height = GAMEPLAY_CONFIG.canvas.height;
+drawCompassBadge(roundCompassBadge, {
+  background: getThemeColor("--badge-dark-background"),
+  ring: getThemeColor("--ripple-large"),
+  mark: getThemeColor("--ripple-small"),
+  needle: getThemeColor("--screen-text-color"),
+  tail: getThemeColor("--ripple-large"),
+  center: getThemeColor("--screen-text-color"),
+}, true);
+drawCompassBadge(squareCompassBadge, {
+  background: getThemeColor("--badge-light-background"),
+  ring: getThemeColor("--ink-color"),
+  mark: getThemeColor("--bezel-shadow"),
+  needle: getThemeColor("--ink-color"),
+  tail: getThemeColor("--bezel-shadow"),
+  center: getThemeColor("--ink-color"),
+}, true);
+drawCompassBadge(welcomeCompass, {
+  background: getThemeColor("--badge-dark-background"),
+  ring: getThemeColor("--ripple-large"),
+  mark: getThemeColor("--ripple-small"),
+  needle: getThemeColor("--screen-text-color"),
+  tail: getThemeColor("--ripple-large"),
+  center: getThemeColor("--screen-text-color"),
+}, true);
 
 const gameState = {
   elapsedSeconds: 0,
   levelIndex: 0,
   ripples: [],
   nextRippleSpawnAt: 0,
-  moverX: (GAMEPLAY_CONFIG.channel.left + GAMEPLAY_CONFIG.channel.right) / 2,
-  targetMoverX: (GAMEPLAY_CONFIG.channel.left + GAMEPLAY_CONFIG.channel.right) / 2,
+  moverX: (LEVELS.channel.left + LEVELS.channel.right) / 2,
+  targetMoverX: (LEVELS.channel.left + LEVELS.channel.right) / 2,
   moveDirection: 0,
   moveLeftHeld: false,
   moveRightHeld: false,
-  pressure: GAMEPLAY_CONFIG.pressure.start,
-  energy: GAMEPLAY_CONFIG.energy.start,
+  pressure: LEVELS.pressure.start,
+  energy: LEVELS.energy.start,
   stormPhase: "idle",
   stormRemainingSeconds: 0,
-  nextStormAt: GAMEPLAY_CONFIG.levels[0].firstStormSeconds,
+  nextStormAt: LEVELS.levels[0].firstStormSeconds,
   eventMessage: "",
   eventType: "",
   eventRemainingSeconds: 0,
   eventX: 0,
   eventY: 0,
-  remainingSeconds: GAMEPLAY_CONFIG.levels[0].durationSeconds,
+  remainingSeconds: LEVELS.levels[0].durationSeconds,
   phase: "intro",
   endReason: "",
 };
@@ -432,11 +512,11 @@ const gameState = {
 let lastFrameTime = null;
 
 function getCurrentLevel() {
-  return GAMEPLAY_CONFIG.levels[gameState.levelIndex];
+  return LEVELS.levels[gameState.levelIndex];
 }
 
 function getCurrentIntensity() {
-  const intensity = GAMEPLAY_CONFIG.intensity;
+  const intensity = LEVELS.intensity;
   const elapsedSteps = Math.floor(gameState.elapsedSeconds / intensity.stepSeconds);
   return Math.min(intensity.maximumSteps, intensity.initialSteps + elapsedSteps);
 }
@@ -455,42 +535,82 @@ function drawText(text, x, y, maxWidth) {
 }
 
 function drawChannels() {
-  const channel = GAMEPLAY_CONFIG.channel;
+  const channel = LEVELS.channel;
   const width = channel.right - channel.left;
   const height = channel.bottom - channel.top;
   const centerX = channel.left + width / 2;
 
-  context.fillStyle = "#0b1c29";
+  context.fillStyle = getThemeColor("--channel-background");
   context.fillRect(channel.left, channel.top, width, height);
+  context.save();
+  context.globalAlpha = channel.chartOpacity;
+  context.strokeStyle = getThemeColor("--screen-accent-color");
+  context.fillStyle = getThemeColor("--screen-accent-color");
+  context.lineWidth = channel.gridLineWidth;
+  for (let x = channel.left + channel.gridSpacing; x < channel.right; x += channel.gridSpacing) {
+    context.beginPath();
+    context.moveTo(x, channel.top);
+    context.lineTo(x, channel.bottom);
+    context.stroke();
+  }
+  for (let y = channel.top + channel.gridSpacing; y < channel.bottom; y += channel.gridSpacing) {
+    context.beginPath();
+    context.moveTo(channel.left, y);
+    context.lineTo(channel.right, y);
+    context.stroke();
+  }
+  context.font = `${channel.coordinateFontSize}px "Silkscreen", "Courier New", monospace`;
+  drawText(channel.coordinates[0], channel.left + channel.labelInset,
+    channel.top + channel.coordinateBaselineOffset);
+  context.textAlign = "right";
+  drawText(channel.coordinates[1], channel.right - channel.labelInset,
+    channel.top + channel.coordinateBaselineOffset);
+  context.textAlign = "left";
+  const compassCenterX = channel.left + width / 2;
+  const compassCenterY = channel.compassCenterY;
+  const compassRadius = channel.compassRadius;
+  for (let step = 0; step <= compassRadius / channel.compassPixelSpacing; step += 1) {
+    const offset = step * channel.compassPixelSpacing;
+    context.fillRect(compassCenterX - offset, compassCenterY - offset,
+      channel.compassPixelSize, channel.compassPixelSize);
+    context.fillRect(compassCenterX + offset, compassCenterY - offset,
+      channel.compassPixelSize, channel.compassPixelSize);
+    context.fillRect(compassCenterX - offset, compassCenterY + offset,
+      channel.compassPixelSize, channel.compassPixelSize);
+    context.fillRect(compassCenterX + offset, compassCenterY + offset,
+      channel.compassPixelSize, channel.compassPixelSize);
+  }
+  context.restore();
   if (gameState.stormPhase === "active") {
     context.save();
-    context.globalAlpha = HUD_CONFIG.effects.stormTintAlpha;
+    context.globalAlpha = LEVELS.hud.effects.stormTintAlpha;
     context.fillStyle = getThemeColor("--storm-color");
     context.fillRect(channel.left, channel.top, width, height);
     context.restore();
   }
-  context.strokeStyle = "#2f7b80";
-  context.lineWidth = 3;
+  context.strokeStyle = getThemeColor("--channel-border");
+  context.lineWidth = channel.borderWidth;
   context.strokeRect(channel.left, channel.top, width, height);
-  context.setLineDash([12, 10]);
-  context.strokeStyle = "#184b56";
-  context.lineWidth = 1;
+  context.setLineDash(channel.centerDash);
+  context.strokeStyle = getThemeColor("--channel-centerline");
+  context.lineWidth = channel.centerLineWidth;
   context.beginPath();
   context.moveTo(centerX, channel.top);
   context.lineTo(centerX, channel.bottom);
   context.stroke();
   context.setLineDash([]);
 
-  context.fillStyle = "#8ab8b8";
-  context.font = '14px "Silkscreen", "Courier New", monospace';
-  drawText("RIPPLE CHANNEL", channel.left + 12, channel.top + 24);
+  context.fillStyle = getThemeColor("--channel-label");
+  context.font = `${channel.labelFontSize}px "Silkscreen", "Courier New", monospace`;
+  drawText("RIPPLE CHANNEL", channel.left + channel.labelLeftOffset,
+    channel.top + channel.labelBaselineOffset);
 }
 
 function drawMover() {
-  const mover = GAMEPLAY_CONFIG.mover;
-  context.fillStyle = "#e7f2ef";
+  const mover = LEVELS.mover;
+  context.fillStyle = getThemeColor("--mover-color");
   const left = Math.round(gameState.moverX - mover.width / 2);
-  const top = Math.round(GAMEPLAY_CONFIG.channel.splitterY - mover.height / 2);
+  const top = Math.round(LEVELS.channel.splitterY - mover.height / 2);
   context.fillRect(
     left,
     top,
@@ -498,28 +618,33 @@ function drawMover() {
     mover.height
   );
   context.fillStyle = getThemeColor("--screen-accent-color");
-  context.fillRect(Math.round(gameState.moverX - 2), top, 4, Math.min(4, mover.height));
+  context.fillRect(
+    Math.round(gameState.moverX - mover.notchOffset),
+    top,
+    mover.notchWidth,
+    Math.min(mover.notchHeight, mover.height)
+  );
 }
 
 function clampMoverX(x) {
-  const channel = GAMEPLAY_CONFIG.channel;
-  const halfWidth = GAMEPLAY_CONFIG.mover.width / 2;
+  const channel = LEVELS.channel;
+  const halfWidth = LEVELS.mover.width / 2;
   return Math.max(channel.left + halfWidth, Math.min(channel.right - halfWidth, x));
 }
 
 function isRippleCancelled(ripple) {
   return Math.abs(ripple.x - gameState.moverX)
-    < GAMEPLAY_CONFIG.mover.hitPadding + ripple.radius;
+    < LEVELS.mover.hitPadding + ripple.radius;
 }
 
 function spawnRipple() {
   const level = getCurrentLevel();
-  const intensity = GAMEPLAY_CONFIG.intensity;
+  const intensity = LEVELS.intensity;
   const speedMultiplier = 1
     + (getCurrentIntensity() - intensity.initialSteps) * intensity.speedIncreasePerStep;
   const isLarge = Math.random() < level.largeRippleChance;
   const radius = isLarge ? level.largeRippleRadius : level.smallRippleRadius;
-  const channel = GAMEPLAY_CONFIG.channel;
+  const channel = LEVELS.channel;
   const minimumX = channel.left + radius;
   const maximumX = channel.right - radius;
 
@@ -528,7 +653,7 @@ function spawnRipple() {
     x: (minimumX + maximumX) / 2,
     y: channel.top - radius,
     age: 0,
-    phase: Math.random() * GAMEPLAY_CONFIG.ripple.phaseRange,
+    phase: Math.random() * LEVELS.ripple.phaseRange,
     baseSpeed: level.baseRippleSpeed,
     speed: level.baseRippleSpeed * speedMultiplier,
     swayAmplitude: level.swayAmplitude,
@@ -539,12 +664,12 @@ function spawnRipple() {
 
 function updateRipples(deltaSeconds) {
   const level = getCurrentLevel();
-  const intensity = GAMEPLAY_CONFIG.intensity;
+  const intensity = LEVELS.intensity;
   const currentIntensity = getCurrentIntensity();
   const speedMultiplier = 1
     + (currentIntensity - intensity.initialSteps) * intensity.speedIncreasePerStep;
   const stormSpeedMultiplier = gameState.stormPhase === "active"
-    ? GAMEPLAY_CONFIG.storm.speedMultiplier
+    ? LEVELS.storm.speedMultiplier
     : 1;
   const spawnRateMultiplier = 1
     + (currentIntensity - intensity.initialSteps) * intensity.spawnRateIncreasePerStep;
@@ -556,7 +681,7 @@ function updateRipples(deltaSeconds) {
       + (level.spawnIntervalMinimum + Math.random() * intervalRange) / spawnRateMultiplier;
   }
 
-  const channel = GAMEPLAY_CONFIG.channel;
+  const channel = LEVELS.channel;
   gameState.ripples = gameState.ripples.filter(ripple => {
     const previousY = ripple.y;
     ripple.age += deltaSeconds;
@@ -569,7 +694,7 @@ function updateRipples(deltaSeconds) {
       : level.swayAmplitude;
     ripple.x = Math.max(minimumX, Math.min(
       maximumX,
-      ripple.baseX + Math.sin(ripple.age * GAMEPLAY_CONFIG.ripple.swayFrequency + ripple.phase)
+      ripple.baseX + Math.sin(ripple.age * LEVELS.ripple.swayFrequency + ripple.phase)
         * swayAmplitude
     ));
 
@@ -582,16 +707,16 @@ function updateRipples(deltaSeconds) {
         gameState.eventType = "cancelled";
         gameState.eventX = Math.round(ripple.x);
         gameState.eventY = Math.round(ripple.y);
-        gameState.eventRemainingSeconds = GAMEPLAY_CONFIG.eventFeedback.durationSeconds;
+        gameState.eventRemainingSeconds = LEVELS.eventFeedback.durationSeconds;
         return false;
       }
       playSound("leak");
-      gameState.pressure += GAMEPLAY_CONFIG.pressure.leakPerRipple;
-      gameState.eventMessage = `LEAKED RIPPLE: +${GAMEPLAY_CONFIG.pressure.leakPerRipple}% PRESSURE`;
+      gameState.pressure += LEVELS.pressure.leakPerRipple;
+      gameState.eventMessage = `LEAKED RIPPLE: +${LEVELS.pressure.leakPerRipple}% PRESSURE`;
       gameState.eventType = "leak";
       gameState.eventX = Math.round(ripple.x);
       gameState.eventY = Math.round(ripple.y);
-      gameState.eventRemainingSeconds = GAMEPLAY_CONFIG.eventFeedback.durationSeconds;
+      gameState.eventRemainingSeconds = LEVELS.eventFeedback.durationSeconds;
     }
 
     return ripple.y - ripple.radius <= channel.bottom;
@@ -604,16 +729,16 @@ function drawRipples() {
     const colorToken = isLarge ? "--ripple-large" : "--ripple-small";
     const centerX = Math.round(ripple.x);
     const centerY = Math.round(ripple.y);
-    const rotation = HUD_CONFIG.effects.rippleRotation;
-    const maximumSize = Math.round(ripple.radius * 2);
+    const rotation = LEVELS.hud.effects.rippleRotation;
+    const maximumSize = Math.round(ripple.radius * LEVELS.ripple.diameterMultiplier);
     context.save();
     context.translate(centerX, centerY);
     context.rotate(rotation);
     context.strokeStyle = getThemeColor(colorToken);
-    context.lineWidth = HUD_CONFIG.effects.rippleLineWidth;
+    context.lineWidth = LEVELS.hud.effects.rippleLineWidth;
 
-    for (let layer = 0; layer < HUD_CONFIG.effects.rippleLayers; layer += 1) {
-      const size = Math.round(maximumSize * HUD_CONFIG.effects.rippleLayerScale ** layer);
+    for (let layer = 0; layer < LEVELS.hud.effects.rippleLayers; layer += 1) {
+      const size = Math.round(maximumSize * LEVELS.hud.effects.rippleLayerScale ** layer);
       context.strokeRect(-Math.floor(size / 2), -Math.floor(size / 2), size, size);
     }
 
@@ -626,8 +751,8 @@ function drawEventBurst() {
     return;
   }
 
-  const effect = HUD_CONFIG.effects;
-  const totalDuration = GAMEPLAY_CONFIG.eventFeedback.durationSeconds;
+  const effect = LEVELS.hud.effects;
+  const totalDuration = LEVELS.eventFeedback.durationSeconds;
   const progress = 1 - gameState.eventRemainingSeconds / totalDuration;
   const size = effect.burstMinimumSize
     + Math.round((effect.burstMaximumSize - effect.burstMinimumSize) * progress);
@@ -637,8 +762,11 @@ function drawEventBurst() {
   context.lineWidth = effect.burstLineWidth;
 
   for (let layer = 0; layer < effect.burstLayers; layer += 1) {
-    const layerSize = Math.max(effect.burstMinimumSize / 2, size - effect.burstLayerGap * layer);
-    const pixelSize = Math.round(layerSize / 2) * 2;
+    const layerSize = Math.max(
+      effect.burstMinimumSize * effect.burstMinimumLayerFactor,
+      size - effect.burstLayerGap * layer
+    );
+    const pixelSize = Math.round(layerSize / effect.pixelStep) * effect.pixelStep;
     context.strokeRect(
       Math.round(gameState.eventX - pixelSize / 2),
       Math.round(gameState.eventY - pixelSize / 2),
@@ -651,8 +779,8 @@ function drawEventBurst() {
 }
 
 function drawPressureGauge() {
-  const pressure = GAMEPLAY_CONFIG.pressure;
-  const gauge = HUD_CONFIG.pressureGauge;
+  const pressure = LEVELS.pressure;
+  const gauge = LEVELS.hud.pressureGauge;
   const greenColor = getThemeColor("--cancel-flash");
   const amberColor = getThemeColor("--warning-color");
   const dangerColor = getThemeColor("--danger-color");
@@ -714,11 +842,11 @@ function drawPressureGauge() {
     gauge.hubSize
   );
   context.textAlign = "center";
-  context.font = 'bold 16px "Silkscreen", "Courier New", monospace';
+  context.font = `bold ${gauge.valueFontSize}px "Silkscreen", "Courier New", monospace`;
   context.fillStyle = needleColor;
   drawText(`Pressure ${Math.round(gameState.pressure)}%`,
     gauge.centerX, gauge.centerY + gauge.valueLabelOffset);
-  context.font = 'bold 12px "Silkscreen", "Courier New", monospace';
+  context.font = `bold ${gauge.redlineFontSize}px "Silkscreen", "Courier New", monospace`;
   context.fillStyle = dangerColor;
   drawText(
     `REDLINE ${pressure.redline}%`,
@@ -729,18 +857,18 @@ function drawPressureGauge() {
 }
 
 function drawEnergyGauge() {
-  const energy = GAMEPLAY_CONFIG.energy;
-  const bar = HUD_CONFIG.energy;
+  const energy = LEVELS.energy;
+  const bar = LEVELS.hud.energy;
   const segmentWidth = (bar.width - bar.segmentGap * (bar.segmentCount - 1)) / bar.segmentCount;
   const filledSegments = Math.ceil(gameState.energy / energy.maximum * bar.segmentCount);
   const barColor = gameState.energy <= 0
-    ? "#ff675e"
+    ? getThemeColor("--energy-critical")
     : gameState.energy <= energy.lowWarningThreshold
-      ? "#d3a255"
-      : "#3eaaa0";
+      ? getThemeColor("--energy-warning")
+      : getThemeColor("--energy-fill");
 
-  context.fillStyle = "#f4f1de";
-  context.font = '16px "Silkscreen", "Courier New", monospace';
+  context.fillStyle = getThemeColor("--screen-text-color");
+  context.font = `${LEVELS.hud.energyLabelFontSize}px "Silkscreen", "Courier New", monospace`;
   const slowLabel = gameState.energy <= 0 ? " · Movement slowed" : "";
   drawText(
     `Energy ${Math.round(gameState.energy)}%${slowLabel}`,
@@ -749,16 +877,16 @@ function drawEnergyGauge() {
   );
   for (let segment = 0; segment < bar.segmentCount; segment += 1) {
     const x = Math.round(bar.left + segment * (segmentWidth + bar.segmentGap));
-    context.fillStyle = segment < filledSegments ? barColor : "#233947";
+    context.fillStyle = segment < filledSegments ? barColor : getThemeColor("--bar-empty");
     context.fillRect(x, bar.top, Math.round(segmentWidth), bar.height);
-    context.strokeStyle = "#0d2d4d";
-    context.lineWidth = 2;
+    context.strokeStyle = getThemeColor("--bar-outline");
+    context.lineWidth = LEVELS.hud.effects.pixelStep;
     context.strokeRect(x, bar.top, Math.round(segmentWidth), bar.height);
   }
 }
 
 function drawProgressBar() {
-  const bar = HUD_CONFIG.progress;
+  const bar = LEVELS.hud.progress;
   const level = getCurrentLevel();
   const progress = Math.min(1, gameState.elapsedSeconds / level.durationSeconds);
   const filledSegments = Math.floor(progress * bar.segmentCount);
@@ -766,10 +894,12 @@ function drawProgressBar() {
 
   for (let segment = 0; segment < bar.segmentCount; segment += 1) {
     const x = Math.round(bar.left + segment * (segmentWidth + bar.segmentGap));
-    context.fillStyle = segment < filledSegments ? "#8fe3ff" : "#233947";
+    context.fillStyle = segment < filledSegments
+      ? getThemeColor("--screen-accent-color")
+      : getThemeColor("--bar-empty");
     context.fillRect(x, bar.top, Math.round(segmentWidth), bar.height);
-    context.strokeStyle = "#0d2d4d";
-    context.lineWidth = 2;
+    context.strokeStyle = getThemeColor("--bar-outline");
+    context.lineWidth = LEVELS.hud.effects.pixelStep;
     context.strokeRect(x, bar.top, Math.round(segmentWidth), bar.height);
   }
 }
@@ -783,7 +913,7 @@ function drawPhaseOverlay() {
     return;
   }
 
-  const card = HUD_CONFIG.card;
+  const card = LEVELS.hud.card;
   context.fillStyle = getThemeColor("--card-backdrop");
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.fillStyle = getThemeColor("--card-background");
@@ -796,57 +926,65 @@ function drawPhaseOverlay() {
 
   if (isIntro) {
     const level = getCurrentLevel();
-    context.font = '16px "Silkscreen", "Courier New", monospace';
-    drawText(`LEVEL ${gameState.levelIndex + 1} BRIEFING`, canvas.width / 2, 190, card.width - 40);
-    context.font = 'bold 34px "Silkscreen", "Courier New", monospace';
-    drawText(level.name, canvas.width / 2, 245, card.width - 40);
+    const briefing = LEVELS.hud.briefing;
+    context.font = `${briefing.headingFontSize}px "Silkscreen", "Courier New", monospace`;
+    drawText(`LEVEL ${gameState.levelIndex + 1} BRIEFING`, canvas.width / 2,
+      briefing.headingY, card.width - card.contentPadding);
+    context.font = `bold ${briefing.titleFontSize}px "Silkscreen", "Courier New", monospace`;
+    drawText(level.name, canvas.width / 2, briefing.titleY, card.width - card.contentPadding);
     context.fillStyle = getThemeColor("--screen-text-color");
-    context.font = '20px "Silkscreen", "Courier New", monospace';
-    drawText(level.objective[0], canvas.width / 2, 300, card.width - 40);
-    drawText(level.objective[1], canvas.width / 2, 334, card.width - 40);
-    context.font = '16px "Silkscreen", "Courier New", monospace';
-    drawText("ENTER OR CLICK TO BEGIN", canvas.width / 2, 405, card.width - 40);
+    context.font = `${briefing.bodyFontSize}px "Silkscreen", "Courier New", monospace`;
+    drawText(level.objective[0], canvas.width / 2, briefing.firstBodyY,
+      card.width - card.contentPadding);
+    drawText(level.objective[1], canvas.width / 2, briefing.secondBodyY,
+      card.width - card.contentPadding);
+    context.font = `${briefing.promptFontSize}px "Silkscreen", "Courier New", monospace`;
+    drawText("SPACE, ENTER OR CLICK TO BEGIN", canvas.width / 2, briefing.promptY,
+      card.width - card.contentPadding);
   } else {
     const title = gameState.phase === "lost"
       ? "Level failed"
       : gameState.phase === "final"
-        ? `All ${GAMEPLAY_CONFIG.levels.length} levels cleared`
+        ? `All ${LEVELS.levels.length} levels cleared`
         : "Level cleared";
     const prompt = gameState.phase === "lost"
       ? "Press Space, R, or click to retry this level"
       : gameState.phase === "final"
-        ? "Press Enter to play again from Level 1"
-        : "Press Enter to continue";
-    context.fillStyle = gameState.phase === "lost" ? "#ff8178" : "#62d68b";
-    context.fillStyle = getThemeColor("--screen-accent-color");
-    context.font = 'bold 38px "Silkscreen", "Courier New", monospace';
-    drawText(title, canvas.width / 2, 245, card.width - 40);
+        ? "Press Space, Enter, or click to play again"
+        : "Press Space, Enter, or click to continue";
+    context.fillStyle = getThemeColor(
+      gameState.phase === "lost" ? "--danger-color" : "--screen-accent-color"
+    );
+    const outcome = LEVELS.hud.outcome;
+    context.font = `bold ${outcome.titleFontSize}px "Silkscreen", "Courier New", monospace`;
+    drawText(title, canvas.width / 2, outcome.titleY, card.width - card.contentPadding);
     context.fillStyle = getThemeColor("--screen-text-color");
-    context.font = '20px "Silkscreen", "Courier New", monospace';
-    drawText(gameState.endReason, canvas.width / 2, 295, card.width - 40);
-    drawText(prompt, canvas.width / 2, 355, card.width - 40);
+    context.font = `${outcome.bodyFontSize}px "Silkscreen", "Courier New", monospace`;
+    drawText(gameState.endReason, canvas.width / 2, outcome.bodyY,
+      card.width - card.contentPadding);
+    drawText(prompt, canvas.width / 2, outcome.promptY, card.width - card.contentPadding);
   }
 
   context.textAlign = "left";
 }
 
 function drawInstructions() {
-  if (gameState.levelIndex !== 0 || gameState.elapsedSeconds >= GAMEPLAY_CONFIG.hint.firstLevelSeconds) {
+  if (gameState.levelIndex !== 0 || gameState.elapsedSeconds >= LEVELS.hint.firstLevelSeconds) {
     return;
   }
-  context.fillStyle = "#f4f1de";
-  context.font = `bold ${GAMEPLAY_CONFIG.hint.fontSize}px "Silkscreen", "Courier New", monospace`;
-  GAMEPLAY_CONFIG.hint.firstLevelLines.forEach((line, index) => {
+  context.fillStyle = getThemeColor("--screen-text-color");
+  context.font = `bold ${LEVELS.hint.fontSize}px "Silkscreen", "Courier New", monospace`;
+  LEVELS.hint.firstLevelLines.forEach((line, index) => {
     drawText(
       line,
-      GAMEPLAY_CONFIG.hint.left,
-      GAMEPLAY_CONFIG.hint.top + index * GAMEPLAY_CONFIG.hint.lineSpacing
+      LEVELS.hint.left,
+      LEVELS.hint.top + index * LEVELS.hint.lineSpacing
     );
   });
 }
 
 function drawStormBanner() {
-  const banner = GAMEPLAY_CONFIG.storm.banner;
+  const banner = LEVELS.storm.banner;
   const isIdle = gameState.stormPhase === "idle";
   const phaseLabel = isIdle
     ? "NEXT STORM IN"
@@ -856,17 +994,18 @@ function drawStormBanner() {
   const secondsRemaining = isIdle
     ? Math.max(0, gameState.nextStormAt - gameState.elapsedSeconds)
     : gameState.stormRemainingSeconds;
-  const text = `${phaseLabel} ${secondsRemaining.toFixed(1)}s`;
+  const text = `${phaseLabel} ${secondsRemaining.toFixed(LEVELS.storm.countdownPrecision)}s`;
   context.fillStyle = isIdle
-    ? "#173843"
+    ? getThemeColor("--storm-idle-background")
     : gameState.stormPhase === "warning"
-      ? "#8f6030"
-      : "#7f3b39";
+      ? getThemeColor("--storm-warning-background")
+      : getThemeColor("--storm-active-background");
   context.fillRect((canvas.width - banner.width) / 2, banner.top, banner.width, banner.height);
-  context.fillStyle = "#f4f1de";
-  context.font = 'bold 16px "Silkscreen", "Courier New", monospace';
+  context.fillStyle = getThemeColor("--screen-text-color");
+  context.font = `bold ${banner.fontSize}px "Silkscreen", "Courier New", monospace`;
   context.textAlign = "center";
-  drawText(text, canvas.width / 2, banner.top + 22);
+  drawText(text, canvas.width / 2, banner.top + banner.textBaselineOffset,
+    banner.width - banner.textInset);
   context.textAlign = "left";
 }
 
@@ -875,14 +1014,17 @@ function drawEventBanner() {
     return;
   }
 
-  const banner = GAMEPLAY_CONFIG.eventFeedback.banner;
-  const color = gameState.eventType === "leak" ? "#7f3b39" : "#286c60";
+  const banner = LEVELS.eventFeedback.banner;
+  const color = gameState.eventType === "leak"
+    ? getThemeColor("--storm-active-background")
+    : getThemeColor("--event-cancel-background");
   context.fillStyle = color;
   context.fillRect((canvas.width - banner.width) / 2, banner.top, banner.width, banner.height);
-  context.fillStyle = "#f4f1de";
-  context.font = 'bold 14px "Silkscreen", "Courier New", monospace';
+  context.fillStyle = getThemeColor("--screen-text-color");
+  context.font = `bold ${banner.fontSize}px "Silkscreen", "Courier New", monospace`;
   context.textAlign = "center";
-  drawText(gameState.eventMessage, canvas.width / 2, banner.top + 19);
+  drawText(gameState.eventMessage, canvas.width / 2, banner.top + banner.textBaselineOffset,
+    banner.width - banner.textInset);
   context.textAlign = "left";
 }
 
@@ -894,11 +1036,11 @@ function updateStatusLine() {
   } else if (gameState.phase === "lost") {
     message = "Level failed · R to retry";
   } else if (gameState.phase === "won") {
-    message = "Level cleared · Enter or click to continue";
+    message = "Level cleared · Space or click to continue";
   } else if (gameState.phase === "final") {
-    message = "All levels cleared · Enter to play again";
+    message = "All levels cleared · Space or click to play again";
   } else if (gameState.phase === "intro") {
-    message = `Level ${gameState.levelIndex + 1} · Press Enter to begin`;
+    message = `Level ${gameState.levelIndex + 1} · Space, Enter, or click to begin`;
   } else if (gameState.stormPhase === "warning") {
     message = "Storm incoming";
   } else if (gameState.stormPhase === "active") {
@@ -906,7 +1048,7 @@ function updateStatusLine() {
   } else if (gameState.eventRemainingSeconds > 0) {
     message = gameState.eventType === "leak" ? gameState.eventMessage : "Ripple cancelled";
   } else {
-    message = `Level ${gameState.levelIndex + 1} · Keep pressure under ${GAMEPLAY_CONFIG.pressure.redline}%`;
+    message = `Level ${gameState.levelIndex + 1} · Keep pressure under ${LEVELS.pressure.redline}%`;
   }
 
   if (message !== lastStatusText) {
@@ -915,27 +1057,17 @@ function updateStatusLine() {
   }
 }
 
-function drawControlsStrip() {
-  context.fillStyle = "#091622";
-  context.fillRect(0, 558, canvas.width, 42);
-  context.fillStyle = "#d7e4dc";
-  context.font = '11px "Silkscreen", "Courier New", monospace';
-  drawText("Mouse: move splitter    Left/Right or A/D: move", 18, 570);
-  drawText("R: restart current level    Enter: begin / continue", 18, 584);
-  drawText("Space or click: retry after failure", 18, 598);
-}
-
 function restartLevel() {
   gameState.elapsedSeconds = 0;
-  gameState.moverX = (GAMEPLAY_CONFIG.channel.left + GAMEPLAY_CONFIG.channel.right) / 2;
+  gameState.moverX = (LEVELS.channel.left + LEVELS.channel.right) / 2;
   gameState.targetMoverX = gameState.moverX;
   gameState.moveDirection = 0;
   gameState.moveLeftHeld = false;
   gameState.moveRightHeld = false;
   gameState.ripples = [];
   gameState.nextRippleSpawnAt = 0;
-  gameState.pressure = GAMEPLAY_CONFIG.pressure.start;
-  gameState.energy = GAMEPLAY_CONFIG.energy.start;
+  gameState.pressure = LEVELS.pressure.start;
+  gameState.energy = LEVELS.energy.start;
   gameState.stormPhase = "idle";
   gameState.stormRemainingSeconds = 0;
   gameState.nextStormAt = getCurrentLevel().firstStormSeconds;
@@ -972,7 +1104,7 @@ function handlePointerMove(event) {
   const scaleY = canvas.height / bounds.height;
   const pointerX = (event.clientX - bounds.left) * scaleX;
   const pointerY = (event.clientY - bounds.top) * scaleY;
-  const channel = GAMEPLAY_CONFIG.channel;
+  const channel = LEVELS.channel;
 
   if (pointerX >= channel.left && pointerX <= channel.right
     && pointerY >= channel.top && pointerY <= channel.bottom) {
@@ -984,9 +1116,9 @@ function handlePointerMove(event) {
 }
 
 function updateMover(deltaSeconds) {
-  const energy = GAMEPLAY_CONFIG.energy;
+  const energy = LEVELS.energy;
   const speedMultiplier = gameState.energy <= 0 ? energy.emptySpeedMultiplier : 1;
-  const maximumDistance = GAMEPLAY_CONFIG.mover.moveSpeed * speedMultiplier * deltaSeconds;
+  const maximumDistance = LEVELS.mover.moveSpeed * speedMultiplier * deltaSeconds;
   const requestedDistance = gameState.moveDirection !== 0
     ? gameState.moveDirection * maximumDistance
     : gameState.targetMoverX - gameState.moverX;
@@ -1016,7 +1148,7 @@ function updateStorms(deltaSeconds) {
   if (gameState.stormPhase === "idle" && gameState.elapsedSeconds >= gameState.nextStormAt) {
     playSound("storm");
     gameState.stormPhase = "warning";
-    gameState.stormRemainingSeconds = GAMEPLAY_CONFIG.storm.warningSeconds;
+    gameState.stormRemainingSeconds = LEVELS.storm.warningSeconds;
     gameState.nextStormAt += level.stormGapSeconds;
   }
 
@@ -1024,7 +1156,7 @@ function updateStorms(deltaSeconds) {
     gameState.stormRemainingSeconds = Math.max(0, gameState.stormRemainingSeconds - deltaSeconds);
     if (gameState.stormRemainingSeconds === 0) {
       gameState.stormPhase = "active";
-      gameState.stormRemainingSeconds = GAMEPLAY_CONFIG.storm.activeSeconds;
+      gameState.stormRemainingSeconds = LEVELS.storm.activeSeconds;
     }
   } else if (gameState.stormPhase === "active") {
     gameState.stormRemainingSeconds = Math.max(0, gameState.stormRemainingSeconds - deltaSeconds);
@@ -1046,16 +1178,16 @@ function update(deltaSeconds) {
   updateStorms(deltaSeconds);
   updateMover(deltaSeconds);
   gameState.pressure = Math.max(
-    GAMEPLAY_CONFIG.pressure.start,
+    LEVELS.pressure.start,
     gameState.pressure - level.pressureVentPerSecond * deltaSeconds
   );
   updateRipples(deltaSeconds);
   gameState.remainingSeconds = Math.max(0, level.durationSeconds - gameState.elapsedSeconds);
 
-  if (gameState.pressure > GAMEPLAY_CONFIG.pressure.redline) {
+  if (gameState.pressure > LEVELS.pressure.redline) {
     playSound("fail");
     gameState.phase = "lost";
-    gameState.endReason = `Pressure rose above the ${GAMEPLAY_CONFIG.pressure.redline}% redline.`;
+    gameState.endReason = `Pressure rose above the ${LEVELS.pressure.redline}% redline.`;
   } else if (gameState.remainingSeconds <= 0) {
     playSound("win");
     gameState.phase = "won";
@@ -1075,24 +1207,31 @@ function handleKeyDown(event) {
     return;
   }
 
+  const advanceKey = key === "enter" || key === " " || key === "space";
+
   if (gameState.phase === "intro") {
-    if (key === "enter") {
+    if (advanceKey) {
       restartLevel();
+      event.preventDefault();
     }
     return;
   }
 
-  if (gameState.phase === "lost" && (key === " " || key === "space")) {
+  if (gameState.phase === "lost" && advanceKey) {
     restartLevel();
+    event.preventDefault();
     return;
   }
 
   if (gameState.phase !== "playing") {
-    if (key === "enter" && gameState.phase === "won") {
+    if (advanceKey && gameState.phase === "won") {
       continueAfterClear();
-    } else if (key === "enter" && gameState.phase === "final") {
+    } else if (advanceKey && gameState.phase === "final") {
       gameState.levelIndex = 0;
       showLevelIntro();
+    }
+    if (advanceKey) {
+      event.preventDefault();
     }
     return;
   }
@@ -1118,7 +1257,7 @@ function showLevelIntro() {
 }
 
 function continueAfterClear() {
-  if (gameState.levelIndex < GAMEPLAY_CONFIG.levels.length - 1) {
+  if (gameState.levelIndex < LEVELS.levels.length - 1) {
     gameState.levelIndex += 1;
     showLevelIntro();
   } else {
@@ -1153,20 +1292,20 @@ function handleInputBlur() {
 
 function draw() {
   updateStatusLine();
-  context.fillStyle = "#102235";
+  context.fillStyle = getThemeColor("--game-canvas-background");
   context.fillRect(0, 0, canvas.width, canvas.height);
 
-  context.fillStyle = "#f4f1de";
-  context.font = '18px "Silkscreen", "Courier New", monospace';
+  context.fillStyle = getThemeColor("--screen-text-color");
+  context.font = `${LEVELS.hud.levelLabelFontSize}px "Silkscreen", "Courier New", monospace`;
   drawText(`Level ${gameState.levelIndex + 1}: ${getCurrentLevel().name}`,
-    HUD_CONFIG.levelLabel.left, HUD_CONFIG.levelLabel.top);
+    LEVELS.hud.levelLabel.left, LEVELS.hud.levelLabel.top);
   context.textAlign = "right";
   drawText(`Time ${Math.ceil(gameState.remainingSeconds)}s`,
-    HUD_CONFIG.timeLabel.right, HUD_CONFIG.timeLabel.top);
+    LEVELS.hud.timeLabel.right, LEVELS.hud.timeLabel.top);
   context.textAlign = "left";
   drawProgressBar();
-  context.fillStyle = "#f4f1de";
-  drawText(`Intensity ${getCurrentIntensity()}`, 560, 212);
+  context.fillStyle = getThemeColor("--screen-text-color");
+  drawText(`INT ${getCurrentIntensity()}`, LEVELS.hud.intensity.x, LEVELS.hud.intensity.y);
 
   drawPressureGauge();
   drawEnergyGauge();
@@ -1181,13 +1320,12 @@ function draw() {
     || gameState.eventType !== "leak"
     || gameState.eventRemainingSeconds <= 0;
   drawPhaseOverlay();
-  drawControlsStrip();
 }
 
 function gameLoop(frameTime) {
   const deltaSeconds = lastFrameTime === null
     ? 0
-    : (frameTime - lastFrameTime) / 1000;
+    : (frameTime - lastFrameTime) / LEVELS.clock.millisecondsPerSecond;
 
   lastFrameTime = frameTime;
   update(deltaSeconds);
